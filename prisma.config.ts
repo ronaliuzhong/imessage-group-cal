@@ -9,7 +9,7 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   // The Prisma CLI (migrations) uses the direct connection; the app itself
-  // uses DATABASE_URL (pooled) — see src/lib/db.ts.
+  // uses DATABASE_URL (pooled); see src/lib/db.ts.
   datasource: {
     url: process.env["DIRECT_DATABASE_URL"] ?? process.env["DATABASE_URL"],
   },

@@ -165,7 +165,7 @@ export function PlanFormFields({
         maxLength={100}
         value={draft.title}
         onChange={(e) => set({ title: e.target.value })}
-        placeholder="What's the plan? e.g. Dinner at Joe's"
+        placeholder="What's the plan?"
         aria-label="Plan name"
         className={inputClass}
       />
@@ -213,7 +213,7 @@ export function PlanFormFields({
         rows={2}
         value={draft.notes}
         onChange={(e) => set({ notes: e.target.value })}
-        placeholder="Notes (optional), e.g. bring snacks"
+        placeholder="Notes (optional)"
         aria-label="Notes"
         className={`${inputClass} resize-y`}
       />

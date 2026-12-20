@@ -217,7 +217,7 @@ private struct NameGroupForm: View {
             Text("Shown on the Coucal website, to tell your groups apart.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            TextField("e.g. Roommates", text: $name)
+            TextField("Roommates", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .submitLabel(.done)

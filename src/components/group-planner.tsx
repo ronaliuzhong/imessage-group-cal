@@ -137,7 +137,7 @@ function ProposePanel({
   if (shareCode) {
     return (
       <div className={panelClass}>
-        <p className="font-medium">Plan created! Text this link to your group chat:</p>
+        <p className="font-medium">Plan created. Text this link to your group chat:</p>
         <CopyLink path={`/p/${shareCode}`} label="Plan link" />
         <div className="flex gap-4 text-sm">
           <Link href={`/p/${shareCode}`} className="underline">

@@ -22,7 +22,7 @@ export default function PrivacyPage() {
         <p className="text-sm text-zinc-500">Last updated {UPDATED}</p>
       </div>
 
-      <Section title="The short version">
+      <Section title="Overview">
         <p>
           Coucal helps groups of friends find times when everyone is free. To do that it reads when you&apos;re
           busy from your Google Calendar, never what your events are, and it only shares those busy/free times
@@ -35,20 +35,20 @@ export default function PrivacyPage() {
         <p>When you sign in with Google, Coucal asks for these permissions:</p>
         <ul>
           <li>
-            <strong>Your name, email address and profile picture</strong>, to create your account and show your
+            Your name, email address and profile picture, to create your account and show your
             name to people in your groups.
           </li>
           <li>
-            <strong>Free/busy information</strong> for your calendars: only the start and end times of busy
+            Free/busy information for your calendars: only the start and end times of busy
             periods. This permission cannot read event titles, descriptions, locations or guests, and Coucal never
             sees them.
           </li>
           <li>
-            <strong>The list of your calendars</strong> (their names and whether you own them), so calendars you
+            The list of your calendars (their names and whether you own them), so calendars you
             own count as busy time and you can choose which calendars count. Calendar names are shown only to you.
           </li>
           <li>
-            <strong>Calendars that Coucal creates</strong>: Coucal creates one calendar named &quot;Coucal&quot; in
+            Calendars that Coucal creates: Coucal creates one calendar named &quot;Coucal&quot; in
             your account and adds, updates and removes plans you&apos;re going to on it. It cannot read or change
             any of your other calendars or events.
           </li>
@@ -82,15 +82,15 @@ export default function PrivacyPage() {
       <Section title="Who can see your information">
         <ul>
           <li>
-            <strong>People in your groups</strong> can see your name and when you&apos;re busy or free (not what
+            People in your groups can see your name and when you&apos;re busy or free (not what
             you&apos;re doing), and your answers to plans.
           </li>
           <li>
-            <strong>Anyone with a plan&apos;s link</strong> can see that plan&apos;s details and who&apos;s going,
+            Anyone with a plan&apos;s link can see that plan&apos;s details and who&apos;s going,
             like a shared event invitation.
           </li>
           <li>
-            <strong>Service providers</strong> that run Coucal store or process data on our behalf: Vercel
+            Service providers that run Coucal store or process data on our behalf: Vercel
             (hosting), Neon (database) and Google (sign-in and Google Calendar).
           </li>
         </ul>

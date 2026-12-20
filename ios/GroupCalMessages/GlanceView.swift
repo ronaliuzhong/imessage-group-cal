@@ -204,7 +204,7 @@ private struct UpcomingSection: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                             if let repeats = plan.repeatLabel {
-                                Text("↻ \(repeats)").font(.caption).foregroundStyle(.secondary)
+                                Text(repeats).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                         Spacer()

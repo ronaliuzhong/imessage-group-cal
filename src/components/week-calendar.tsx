@@ -594,8 +594,8 @@ function Legend({ variant, hasPlans }: { variant: Props["variant"]; hasPlans: bo
       <span><span className={`${swatch} border-2 border-dashed border-violet-500`} /> Plan you haven&apos;t answered</span>
       {variant === "group" && (
         <>
-          <span className="text-zinc-500 sm:hidden">Tap a time to see who&apos;s free · hold and drag to propose one.</span>
-          <span className="hidden text-zinc-500 sm:inline">Hover to see who&apos;s free · click or drag to propose a time.</span>
+          <span className="text-zinc-500 sm:hidden">Tap a time to see who&apos;s free, or hold and drag to propose one.</span>
+          <span className="hidden text-zinc-500 sm:inline">Hover to see who&apos;s free. Click or drag to propose a time.</span>
         </>
       )}
     </div>
@@ -688,12 +688,12 @@ function PlanDetails({ plan, viewerId, showGroup }: { plan: CalendarPlan; viewer
         </div>
       )}
       <div className="mt-1">{formatRange(new Date(plan.start), new Date(plan.end))}</div>
-      {plan.repeatLabel && <div className="text-xs text-zinc-500">↻ {plan.repeatLabel}</div>}
-      {plan.location && <div className="mt-1 text-zinc-600 dark:text-zinc-400">📍 {plan.location}</div>}
+      {plan.repeatLabel && <div className="text-xs text-zinc-500">{plan.repeatLabel}</div>}
+      {plan.location && <div className="mt-1 text-zinc-600 dark:text-zinc-400">{plan.location}</div>}
       <div className="mt-1 text-zinc-600 dark:text-zinc-400">
         Going ({going.length}): {going.join(", ") || "nobody yet"}
       </div>
-      <div className="mt-1 text-xs text-zinc-500">{status} · click to open</div>
+      <div className="mt-1 text-xs text-zinc-500">{status}. Click to open.</div>
     </>
   );
 }

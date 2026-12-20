@@ -370,7 +370,7 @@ final class ChatModel {
     private func planMessage(for plan: PlanSummary, session: MSSession) -> MSMessage {
         let layout = MSMessageTemplateLayout()
         layout.caption = plan.title
-        layout.subcaption = plan.repeatLabel.map { "\(PlanTime.describe(plan.start, plan.end)) · ↻ \($0)" }
+        layout.subcaption = plan.repeatLabel.map { "\(PlanTime.describe(plan.start, plan.end)) · \($0)" }
             ?? PlanTime.describe(plan.start, plan.end)
         layout.trailingSubcaption = plan.going.count == 1 ? "1 going" : "\(plan.going.count) going"
         let message = MSMessage(session: session)

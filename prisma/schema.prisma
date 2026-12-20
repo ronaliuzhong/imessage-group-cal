@@ -156,7 +156,7 @@ model GroupMember {
   groupId  String
   userId   String
   joinedAt DateTime @default(now())
-  // This member's own color for the group (only they see it — in the app and
+  // This member's own color for the group (only they see it, in the app and
   // on their Google Calendar). Null = use the group's starting color.
   color    String?
 

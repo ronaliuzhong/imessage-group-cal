@@ -123,7 +123,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                       <LocalTimeRange start={next.start.toISOString()} end={next.end.toISOString()} short />
                       {next.location && ` · ${next.location}`}
                     </div>
-                    {label && <div className="text-xs text-zinc-500">↻ {label}</div>}
+                    {label && <div className="text-xs text-zinc-500">{label}</div>}
                   </div>
                   <span className="text-sm text-emerald-700 dark:text-emerald-400">
                     {goingCount} going{label && " next time"}

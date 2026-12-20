@@ -8,7 +8,7 @@ export function ColorPicker({ name, defaultValue = DEFAULT_GROUP_COLOR }: { name
     <fieldset className="flex flex-wrap gap-2">
       <legend className="mb-1.5 text-sm">
         <span className="font-medium">Color</span>
-        <span className="text-zinc-500"> · everyone starts with this and can pick their own</span>
+        <span className="text-zinc-500">. Everyone starts with this and can pick their own.</span>
       </legend>
       {GROUP_COLORS.map((color) => (
         <label key={color.id} title={color.name} className="cursor-pointer">

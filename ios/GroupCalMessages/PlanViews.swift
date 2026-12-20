@@ -97,7 +97,7 @@ struct ProposeForm: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 Text(heading).font(.title3.bold())
-                TextField("What's the plan? e.g. Dinner at Joe's", text: $title)
+                TextField("What's the plan?", text: $title)
                     .textFieldStyle(.roundedBorder)
                     .focused($titleFocused)
                     .submitLabel(.done)

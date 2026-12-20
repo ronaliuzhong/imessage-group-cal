@@ -116,7 +116,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               name="name"
               required
               maxLength={60}
-              placeholder="e.g. Roommates"
+              placeholder="Roommates"
               className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
             />
             <ColorPicker name="color" />
@@ -141,7 +141,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 // see in someone's Google Calendar (Google's review checks for this).
 function Landing({ deleted }: { deleted: boolean }) {
   const steps = [
-    ["Connect Google Calendar", "Sign in with Google. Coucal sees when you're busy, never what your events are."],
+    ["Connect Google Calendar", "Sign in with Google so Coucal knows when you're busy."],
     ["Start Coucal in a group chat", "Send the invite in iMessage, or share the group link. Friends join with one tap."],
     ["Pick a time everyone's free", "See the overlap at a glance, propose a plan, and it lands in everyone's calendar."],
   ];

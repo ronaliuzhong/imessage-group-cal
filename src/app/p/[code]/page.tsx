@@ -132,7 +132,7 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
         <p className="text-lg">
           <LocalTimeRange start={shown.start.toISOString()} end={shown.end.toISOString()} />
         </p>
-        {repeats && <p className="text-sm text-zinc-500">↻ {repeats}</p>}
+        {repeats && <p className="text-sm text-zinc-500">{repeats}</p>}
         {shown.changes.length > 0 && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
             Just this date has a different {describeChanges(shown.changes)}.
@@ -145,14 +145,14 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
             rel="noopener noreferrer"
             className="self-start text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
           >
-            📍 {shown.location}
+            {shown.location}
           </a>
         )}
       </div>
       {shown.notes && <p className="whitespace-pre-line text-zinc-700 dark:text-zinc-300">{shown.notes}</p>}
       <p className="text-sm text-zinc-500">
         Proposed by {plan.createdBy ? (plan.createdBy.name ?? plan.createdBy.email) : "a former member"}
-        {isPast && " · This has already happened."}
+        {isPast && ". This has already happened."}
       </p>
 
       {!plan.cancelledAt && (
