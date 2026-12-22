@@ -63,11 +63,11 @@ export function GroupPlanner({ groupId, members, viewerId, weekOffset, plans }: 
         <div>
           <button
             onClick={openAtNextHour}
-            className="rounded-lg bg-black px-4 py-2 font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+            className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:opacity-90"
           >
             Propose a time
           </button>
-          <span className="ml-3 text-sm text-zinc-500">or pick a time on the calendar</span>
+          <span className="ml-3 text-sm text-secondary">or pick a time on the calendar</span>
         </div>
       )}
 
@@ -132,7 +132,7 @@ function ProposePanel({
     });
   }
 
-  const panelClass = "flex flex-col gap-3 rounded-xl border border-zinc-300 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-950";
+  const panelClass = "flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-sm";
 
   if (shareCode) {
     return (
@@ -143,7 +143,7 @@ function ProposePanel({
           <Link href={`/p/${shareCode}`} className="underline">
             Open plan page
           </Link>
-          <button onClick={onClose} className="text-zinc-500 underline">
+          <button onClick={onClose} className="text-secondary underline">
             Done
           </button>
         </div>
@@ -155,14 +155,14 @@ function ProposePanel({
     <form onSubmit={submit} className={panelClass}>
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-medium">Propose a time</h2>
-        <button type="button" onClick={onClose} className="text-sm text-zinc-500 underline">
+        <button type="button" onClick={onClose} className="text-sm text-secondary underline">
           Cancel
         </button>
       </div>
 
       <PlanFormFields draft={draft} onChange={onChange} />
 
-      <p className={busyNames.length ? "text-sm text-amber-700 dark:text-amber-400" : "text-sm text-emerald-700 dark:text-emerald-400"}>
+      <p className={busyNames.length ? "text-sm text-warning" : "text-sm text-positive"}>
         {connected.length === 0
           ? "No one's calendar is connected, so we can't check availability."
           : busyNames.length === 0
@@ -170,13 +170,13 @@ function ProposePanel({
             : `Busy during some or all of this${firstOnly}: ${busyNames.join(", ")}`}
       </p>
 
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="text-sm text-destructive">{error}</p>}
 
       <div>
         <button
           type="submit"
           disabled={saving}
-          className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
+          className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
         >
           {saving ? "Creating…" : "Create plan"}
         </button>

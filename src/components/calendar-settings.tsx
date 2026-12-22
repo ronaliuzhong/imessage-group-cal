@@ -14,7 +14,7 @@ export function CalendarSettings({ calendars }: { calendars: UserCalendar[] }) {
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-lg font-medium">Your calendars</h2>
-      <p className="text-sm text-zinc-500">
+      <p className="text-sm text-secondary">
         Checked calendars count as busy. Friends never see these names.
       </p>
       <ul className={`flex flex-col gap-1.5 ${saving ? "opacity-60" : ""}`}>
@@ -23,7 +23,7 @@ export function CalendarSettings({ calendars }: { calendars: UserCalendar[] }) {
             <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
-                className="mt-0.5 accent-emerald-600"
+                className="mt-0.5 accent-ink"
                 defaultChecked={calendar.included}
                 disabled={saving}
                 onChange={(e) => {
@@ -33,7 +33,7 @@ export function CalendarSettings({ calendars }: { calendars: UserCalendar[] }) {
               />
               <span>
                 {calendar.name}
-                {calendar.primary && <span className="text-zinc-500"> (main)</span>}
+                {calendar.primary && <span className="text-secondary"> (main)</span>}
               </span>
             </label>
           </li>

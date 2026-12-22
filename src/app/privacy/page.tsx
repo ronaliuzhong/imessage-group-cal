@@ -17,9 +17,9 @@ export default function PrivacyPage() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-12 sm:px-6 sm:py-16">
       <div>
-        <Link href="/" className="text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100">← Coucal</Link>
+        <Link href="/" className="text-sm text-secondary hover:text-ink">← Coucal</Link>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Privacy policy</h1>
-        <p className="text-sm text-zinc-500">Last updated {UPDATED}</p>
+        <p className="text-sm text-secondary">Last updated {UPDATED}</p>
       </div>
 
       <Section title="Overview">
@@ -140,8 +140,8 @@ export default function PrivacyPage() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 text-zinc-700 dark:text-zinc-300 [&_li]:mt-1 [&_ul]:list-disc [&_ul]:pl-5">
-      <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-100">{title}</h2>
+    <section className="flex flex-col gap-3 text-ink [&_li]:mt-1 [&_ul]:list-disc [&_ul]:pl-5">
+      <h2 className="text-xl font-semibold text-ink">{title}</h2>
       {children}
     </section>
   );

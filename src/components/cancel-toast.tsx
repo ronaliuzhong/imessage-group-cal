@@ -55,7 +55,7 @@ export function CancelToast({
   return (
     <div
       role="status"
-      className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-4 rounded-xl bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg dark:bg-zinc-100 dark:text-zinc-900"
+      className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit max-w-[90vw] items-center gap-4 rounded-xl bg-ink px-4 py-3 text-sm text-page shadow-lg"
     >
       {phase === "shown" && (
         <>
@@ -69,7 +69,7 @@ export function CancelToast({
                 setPhase("error" in result ? "error" : "undone");
               })
             }
-            className="font-semibold text-emerald-400 hover:text-emerald-300 disabled:opacity-60 dark:text-emerald-700"
+            className="font-semibold underline hover:opacity-80 disabled:opacity-60"
           >
             {undoing ? "Undoing…" : "Undo"}
           </button>

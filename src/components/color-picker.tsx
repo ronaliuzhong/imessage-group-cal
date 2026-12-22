@@ -8,7 +8,7 @@ export function ColorPicker({ name, defaultValue = DEFAULT_GROUP_COLOR }: { name
     <fieldset className="flex flex-wrap gap-2">
       <legend className="mb-1.5 text-sm">
         <span className="font-medium">Color</span>
-        <span className="text-zinc-500">. Everyone starts with this and can pick their own.</span>
+        <span className="text-secondary">. Everyone starts with this and can pick their own.</span>
       </legend>
       {GROUP_COLORS.map((color) => (
         <label key={color.id} title={color.name} className="cursor-pointer">
@@ -21,7 +21,7 @@ export function ColorPicker({ name, defaultValue = DEFAULT_GROUP_COLOR }: { name
             className="peer sr-only"
           />
           <span
-            className="block h-6 w-6 rounded-full ring-zinc-900 ring-offset-2 peer-checked:ring-2 peer-focus-visible:ring-2 dark:ring-white dark:ring-offset-zinc-950"
+            className="block h-6 w-6 rounded-full ring-ink ring-offset-2 peer-checked:ring-2 peer-focus-visible:ring-2"
             style={{ backgroundColor: color.hex }}
           />
         </label>

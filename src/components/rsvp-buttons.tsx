@@ -51,9 +51,9 @@ export function RsvpButtons({
     const selected = myResponse === response;
     const style = selected
       ? response === "GOING"
-        ? "border-emerald-600 bg-emerald-600 text-white"
-        : "border-zinc-700 bg-zinc-700 text-white"
-      : "border-zinc-300 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+        ? "border-accent bg-accent text-white"
+        : "border-secondary bg-secondary text-page"
+      : "border-line bg-surface hover:bg-muted";
     return (
       <button
         type="button"
@@ -72,34 +72,34 @@ export function RsvpButtons({
       <div className="flex gap-2">
         {button("GOING", "Going")}
         {button("NOT_GOING", "Can't make it")}
-        {saving && <span className="self-center text-sm text-zinc-500">Saving…</span>}
+        {saving && <span className="self-center text-sm text-secondary">Saving…</span>}
       </div>
 
       {occurrence && myResponse && !asking && (
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-secondary">
           {answeredAll ? "Your answer for every date." : `Your answer for ${dateLabel} only.`}
         </p>
       )}
 
       {asking && (
-        <div className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+        <div className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm bg-surface">
           <p className="font-medium">{asking === "GOING" ? "Going to…" : "Can't make…"}</p>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => answer(asking, true)}
-              className="rounded-md border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              className="rounded-md border border-line px-3 py-1.5 hover:bg-muted"
             >
               Just this one ({dateLabel})
             </button>
             <button
               type="button"
               onClick={() => answer(asking, false)}
-              className="rounded-md border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+              className="rounded-md border border-line px-3 py-1.5 hover:bg-muted"
             >
               All of them
             </button>
-            <button type="button" onClick={() => setAsking(null)} className="px-2 text-zinc-500 underline">
+            <button type="button" onClick={() => setAsking(null)} className="px-2 text-secondary underline">
               Never mind
             </button>
           </div>

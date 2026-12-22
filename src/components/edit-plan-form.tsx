@@ -61,19 +61,19 @@ export function EditPlanForm({
         className="flex flex-col gap-3"
       >
         <PlanFormFields draft={draft} onChange={setDraft} />
-        <p className="text-xs text-zinc-500">
+        <p className="text-xs text-secondary">
           Saving updates the plan on the Google Calendar of everyone who&apos;s going.
         </p>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex items-center gap-4">
           <button
             type="submit"
             disabled={busy}
-            className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700 disabled:cursor-wait disabled:opacity-60"
+            className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:opacity-90 disabled:cursor-wait disabled:opacity-60"
           >
             {busy ? "Saving…" : "Save changes"}
           </button>
-          <Link href={`/p/${code}`} className="text-sm text-zinc-500 underline">
+          <Link href={`/p/${code}`} className="text-sm text-secondary underline">
             Never mind
           </Link>
         </div>
@@ -89,7 +89,7 @@ export function EditPlanForm({
         />
       )}
 
-      <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <div className="border-t border-line pt-4">
         {asking === "cancel" ? (
           <ScopeQuestion title="Cancel…" onChoose={cancel} onClose={() => setAsking(null)} destructive />
         ) : (
@@ -102,7 +102,7 @@ export function EditPlanForm({
                 cancel("all");
               }
             }}
-            className="text-sm text-red-600 underline hover:text-red-700 disabled:opacity-60 dark:text-red-400"
+            className="text-sm text-destructive underline hover:opacity-80 disabled:opacity-60"
           >
             {busy ? "Working…" : "Cancel this plan"}
           </button>
@@ -135,13 +135,13 @@ function ScopeQuestion({
     { value: "all", label: "All events" },
   ];
   return (
-    <div role="dialog" aria-label={title} className="flex flex-col gap-3 rounded-xl border border-zinc-300 p-4 dark:border-zinc-700">
+    <div role="dialog" aria-label={title} className="flex flex-col gap-3 rounded-xl border border-line p-4 bg-surface">
       <p className="font-medium">{title}</p>
       <div className="flex flex-col gap-1.5 text-sm">
         {options.map((option) => {
           const disabled = option.value === "this" && disableThis;
           return (
-            <label key={option.value} className={`flex items-center gap-2 ${disabled ? "text-zinc-400" : ""}`}>
+            <label key={option.value} className={`flex items-center gap-2 ${disabled ? "text-secondary" : ""}`}>
               <input
                 type="radio"
                 name="scope"
@@ -153,19 +153,21 @@ function ScopeQuestion({
             </label>
           );
         })}
-        {disableThis && disableThisReason && <p className="text-xs text-zinc-500">{disableThisReason}</p>}
+        {disableThis && disableThisReason && <p className="text-xs text-secondary">{disableThisReason}</p>}
       </div>
       <div className="flex gap-3">
         <button
           type="button"
           onClick={() => onChoose(scope)}
-          className={`rounded-lg px-4 py-1.5 font-medium text-white ${
-            destructive ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700"
+          className={`rounded-lg border px-4 py-1.5 font-medium ${
+            destructive
+              ? "border-destructive bg-surface text-destructive hover:bg-destructive-fill"
+              : "border-accent bg-accent text-white hover:opacity-90"
           }`}
         >
           {destructive ? "Cancel them" : "OK"}
         </button>
-        <button type="button" onClick={onClose} className="text-sm text-zinc-500 underline">
+        <button type="button" onClick={onClose} className="text-sm text-secondary underline">
           Never mind
         </button>
       </div>

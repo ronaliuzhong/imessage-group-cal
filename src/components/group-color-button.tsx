@@ -91,7 +91,7 @@ function ColorChoiceButton({
         aria-label={`Change your color for this ${what}`}
         aria-expanded={open}
         title="Change your color"
-        className="h-4 w-4 rounded-full ring-zinc-400 ring-offset-2 transition hover:ring-2 dark:ring-offset-zinc-950"
+        className="h-4 w-4 rounded-full ring-secondary ring-offset-2 transition hover:ring-2"
         style={{ backgroundColor: shown.hex }}
       />
 
@@ -99,13 +99,13 @@ function ColorChoiceButton({
         <div
           role="dialog"
           aria-label={`Your color for this ${what}`}
-          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-xl border border-zinc-200 bg-white p-3 text-sm font-normal shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+          className="absolute left-0 top-full z-30 mt-2 w-64 rounded-xl border border-line bg-surface p-3 text-sm font-normal shadow-lg"
         >
           <div className="flex items-baseline justify-between">
             <p className="font-medium">Your color</p>
-            {saving && <span className="text-xs text-zinc-500">Saving…</span>}
+            {saving && <span className="text-xs text-secondary">Saving…</span>}
           </div>
-          <p className="text-xs text-zinc-500">
+          <p className="text-xs text-secondary">
             Only you see it{what === "plan" ? ", here and in your Google Calendar" : ""}.
           </p>
 
@@ -123,21 +123,21 @@ function ColorChoiceButton({
                     setCustomHex(preset.hex.toLowerCase());
                     save(preset.id);
                   }}
-                  className={`h-7 w-7 rounded-full ring-zinc-900 ring-offset-2 dark:ring-white dark:ring-offset-zinc-900 ${selected ? "ring-2" : "hover:ring-1"}`}
+                  className={`h-7 w-7 rounded-full ring-ink ring-offset-2 ${selected ? "ring-2" : "hover:ring-1"}`}
                   style={{ backgroundColor: preset.hex }}
                 />
               );
             })}
           </div>
 
-          <div className="mt-3 flex flex-col gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <div className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
             <label className="flex cursor-pointer items-center gap-2">
               {/* The browser's own color picker (a color wheel on Mac and iPhone). */}
               <input
                 type="color"
                 value={customHex}
                 onChange={(e) => setCustomHex(e.target.value)}
-                className="h-8 w-10 cursor-pointer rounded border border-zinc-300 bg-transparent p-0.5 dark:border-zinc-700"
+                className="h-8 w-10 cursor-pointer rounded border border-line bg-surface p-0.5"
               />
               <span>Custom color</span>
             </label>
@@ -145,7 +145,7 @@ function ColorChoiceButton({
               <button
                 type="button"
                 onClick={() => save(customHex)}
-                className="self-start rounded-md bg-black px-3 py-1 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black"
+                className="self-start rounded-md bg-accent px-3 py-1 text-xs font-medium text-white hover:opacity-90"
               >
                 Use this color
               </button>
@@ -153,7 +153,7 @@ function ColorChoiceButton({
             {/* Google events can only use the 11 presets, so a custom color
                 shows there as the nearest one. Presets match exactly. */}
             {shown.name === "Custom" && (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-secondary">
                 Shows as {nearestPreset(shown.hex).name} in Google Calendar.
               </p>
             )}
@@ -166,7 +166,7 @@ function ColorChoiceButton({
                     await reset.onReset();
                   })
                 }
-                className="self-start text-xs text-zinc-500 underline"
+                className="self-start text-xs text-secondary underline"
               >
                 Use group color
               </button>

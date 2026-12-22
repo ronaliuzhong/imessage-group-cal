@@ -88,19 +88,19 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             <GroupColorButton groupId={group.id} color={myColor} />
             {group.name}
           </h1>
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-secondary">
             {members.map((m) => (m.id === viewer.id ? "You" : m.name)).join(", ")}
           </p>
         </div>
         <div className="flex w-full max-w-md flex-col items-start gap-1 sm:items-end">
           <CopyLink path={`/join/${group.inviteCode}`} label="Invite link" />
-          <span className="text-xs text-zinc-500">Text it to your group chat. Anyone with the link can join.</span>
+          <span className="text-xs text-secondary">Text it to your group chat. Anyone with the link can join.</span>
         </div>
       </div>
 
       {!viewerConnected && <ReconnectNotice redirectTo={`/groups/${group.id}`} />}
       {notConnected.length > 0 && (
-        <p className="rounded-lg bg-zinc-100 px-4 py-2 text-sm text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">
+        <p className="rounded-lg bg-muted px-4 py-2 text-sm text-secondary">
           Not included (calendar not connected):{" "}
           {notConnected.map((m) => m.name).join(", ")}. Ask them to open Coucal and sign in again.
         </p>
@@ -114,18 +114,18 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               <li key={plan.id}>
                 <Link
                   href={label ? `/p/${plan.shareCode}?at=${encodeURIComponent(next.originalStart.toISOString())}` : `/p/${plan.shareCode}`}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-zinc-200 px-4 py-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line px-4 py-3 hover:bg-muted bg-surface"
                 >
                   <div>
                     <div className="font-medium">{next.title}</div>
-                    <div className="text-sm text-zinc-500">
+                    <div className="text-sm text-secondary">
                       {label && "Next: "}
                       <LocalTimeRange start={next.start.toISOString()} end={next.end.toISOString()} short />
                       {next.location && ` · ${next.location}`}
                     </div>
-                    {label && <div className="text-xs text-zinc-500">{label}</div>}
+                    {label && <div className="text-xs text-secondary">{label}</div>}
                   </div>
-                  <span className="text-sm text-emerald-700 dark:text-emerald-400">
+                  <span className="text-sm text-positive">
                     {goingCount} going{label && " next time"}
                   </span>
                 </Link>
@@ -143,7 +143,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         plans={calendarPlans}
       />
 
-      <div className="flex justify-end border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <div className="flex justify-end border-t border-line pt-4">
         <LeaveGroupButton groupId={group.id} isLastMember={members.length === 1} />
       </div>
     </main>

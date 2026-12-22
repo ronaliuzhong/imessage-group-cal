@@ -5,7 +5,7 @@ import { signInWithGoogle, signOutAction } from "@/app/actions";
 export function SignInButton({ label, redirectTo = "/" }: { label: string; redirectTo?: string }) {
   return (
     <form action={signInWithGoogle.bind(null, redirectTo)}>
-      <button className="rounded-lg bg-black px-4 py-2 font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200">
+      <button className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:opacity-90">
         {label}
       </button>
     </form>
@@ -15,7 +15,7 @@ export function SignInButton({ label, redirectTo = "/" }: { label: string; redir
 export function SignOutButton() {
   return (
     <form action={signOutAction}>
-      <button className="text-sm text-zinc-500 underline hover:text-zinc-800 dark:hover:text-zinc-200">
+      <button className="text-sm text-secondary underline hover:text-ink">
         Sign out
       </button>
     </form>

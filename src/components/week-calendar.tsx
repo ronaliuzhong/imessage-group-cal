@@ -69,7 +69,7 @@ function useIsBrowser() {
 
 export function WeekCalendar(props: Props) {
   if (!useIsBrowser()) {
-    return <div className={`${HEIGHT} animate-pulse rounded-xl border border-zinc-200 dark:border-zinc-800`} />;
+    return <div className={`${HEIGHT} animate-pulse rounded-xl border border-line`} />;
   }
   return <CalendarGrid {...props} />;
 }
@@ -212,19 +212,19 @@ function CalendarGrid({
       <div
         ref={scrollRef}
         // No text selection or iPhone "copy" menu when pressing and holding.
-        className={`${HEIGHT} select-none overflow-y-auto rounded-xl border border-zinc-200 [-webkit-touch-callout:none] dark:border-zinc-800`}
+        className={`${HEIGHT} select-none overflow-y-auto rounded-xl border border-line bg-surface [-webkit-touch-callout:none]`}
       >
         {/* Day names row: stays pinned while the hours scroll underneath. */}
-        <div className={`sticky top-0 z-10 grid ${COLUMNS} border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950`}>
+        <div className={`sticky top-0 z-10 grid ${COLUMNS} border-b border-line bg-surface`}>
           <div />
           {days.slice(0, 7).map((day) => {
             const isToday = day.toDateString() === now.toDateString();
             return (
               <div key={day.getTime()} className="py-2 text-center">
-                <div className="text-[10px] uppercase text-zinc-500 sm:text-xs">{dayName.format(day)}</div>
+                <div className="text-[10px] uppercase text-secondary sm:text-xs">{dayName.format(day)}</div>
                 <div
                   className={`mx-auto mt-0.5 flex h-7 w-7 items-center justify-center rounded-full text-base sm:h-8 sm:w-8 sm:text-lg ${
-                    isToday ? "bg-emerald-600 font-semibold text-white" : ""
+                    isToday ? "bg-accent font-semibold text-white" : ""
                   }`}
                 >
                   {day.getDate()}
@@ -240,7 +240,7 @@ function CalendarGrid({
             {Array.from({ length: 23 }, (_, i) => i + 1).map((hour) => (
               <div
                 key={hour}
-                className="absolute right-1 -translate-y-1/2 whitespace-nowrap text-[10px] text-zinc-500 sm:right-2 sm:text-xs"
+                className="absolute right-1 -translate-y-1/2 whitespace-nowrap text-[10px] text-secondary sm:right-2 sm:text-xs"
                 style={{ top: hour * HOUR_PX }}
               >
                 {hourLabel.format(new Date(2000, 0, 1, hour))}
@@ -254,7 +254,7 @@ function CalendarGrid({
             return (
               <div
                 key={dayStart.getTime()}
-                className={`relative border-l border-zinc-200 dark:border-zinc-800 ${onPickTime ? "cursor-pointer" : ""}`}
+                className={`relative border-l border-line ${onPickTime ? "cursor-pointer" : ""}`}
                 style={{ height: 24 * HOUR_PX }}
                 onPointerDown={(e) => {
                   touchRef.current = e.pointerType !== "mouse";
@@ -322,7 +322,7 @@ function CalendarGrid({
                 {Array.from({ length: 24 }, (_, hour) => (
                   <div
                     key={hour}
-                    className="absolute inset-x-0 border-t border-zinc-100 dark:border-zinc-900"
+                    className="absolute inset-x-0 border-t border-line"
                     style={{ top: hour * HOUR_PX }}
                   />
                 ))}
@@ -339,7 +339,7 @@ function CalendarGrid({
                       <div
                         key={segment.start}
                         className={`absolute inset-x-0.5 overflow-hidden rounded-md px-1 text-[10px] leading-tight sm:px-1.5 sm:text-xs ${look.className} ${
-                          tappedNow?.segment.start === segment.start ? "ring-2 ring-inset ring-zinc-900 dark:ring-white" : ""
+                          tappedNow?.segment.start === segment.start ? "ring-2 ring-inset ring-ink" : ""
                         }`}
                         style={{ top: top * MINUTE_PX, height: (bottom - top) * MINUTE_PX, ...look.style }}
                         // Hover cards are for mice only; fingers get the tap card instead.
@@ -400,7 +400,7 @@ function CalendarGrid({
                 {/* Fade out time that's already passed. Hover still works through it. */}
                 {dayStart < now && (
                   <div
-                    className="pointer-events-none absolute inset-x-0 top-0 z-[4] bg-white/60 dark:bg-zinc-950/60"
+                    className="pointer-events-none absolute inset-x-0 top-0 z-[4] bg-surface/60"
                     style={{ height: (dayEnd <= now ? 24 * 60 : minutesIntoDay(now)) * MINUTE_PX }}
                   />
                 )}
@@ -408,7 +408,7 @@ function CalendarGrid({
                 {/* The range being dragged, with its times and who's free. */}
                 {drag?.day === i && (
                   <div
-                    className="pointer-events-none absolute inset-x-0 z-[7] overflow-hidden rounded-md border-2 border-zinc-900 bg-zinc-900/20 px-1 py-0.5 text-[10px] font-medium leading-tight text-zinc-900 sm:px-1.5 sm:text-xs dark:border-white dark:bg-white/20 dark:text-white"
+                    className="pointer-events-none absolute inset-x-0 z-[7] overflow-hidden rounded-md border-2 border-accent bg-accent/15 px-1 py-0.5 text-[10px] font-medium leading-tight text-ink sm:px-1.5 sm:text-xs"
                     style={{ top: drag.start * MINUTE_PX, height: (drag.end - drag.start) * MINUTE_PX }}
                   >
                     <div>
@@ -425,7 +425,7 @@ function CalendarGrid({
                 {/* Outline of the selected range, clipped to this day (hidden mid-drag). */}
                 {selection && !drag && selection.start < dayEnd && selection.end > dayStart && (
                   <div
-                    className="pointer-events-none absolute inset-x-0 z-[6] rounded-md border-2 border-zinc-900 bg-zinc-900/10 dark:border-white dark:bg-white/10"
+                    className="pointer-events-none absolute inset-x-0 z-[6] rounded-md border-2 border-accent bg-accent/10"
                     style={{
                       top: minutesIntoDay(selection.start < dayStart ? dayStart : selection.start) * MINUTE_PX,
                       bottom:
@@ -439,7 +439,7 @@ function CalendarGrid({
                 {/* Red "now" line on today's column. */}
                 {isToday && (
                   <div
-                    className="pointer-events-none absolute inset-x-0 z-[5] border-t-2 border-red-500"
+                    className="pointer-events-none absolute inset-x-0 z-[5] border-t-2 border-accent"
                     style={{ top: minutesIntoDay(now) * MINUTE_PX }}
                   />
                 )}
@@ -465,7 +465,7 @@ function CalendarGrid({
                 onPickTime(tappedNow.start);
                 setTapped(null);
               }}
-              className="mt-3 w-full rounded-lg bg-black px-4 py-2 font-medium text-white dark:bg-white dark:text-black"
+              className="mt-3 w-full rounded-lg bg-accent px-4 py-2 font-medium text-white"
             >
               Propose {clock.format(tappedNow.start)} on {longDate.format(tappedNow.start)}
             </button>
@@ -507,8 +507,10 @@ function planStyle(plan: CalendarPlan): React.CSSProperties {
 // Busy time is drawn as gray blocks, like events in Google Calendar: the more
 // people busy, the darker. Empty space means everyone's free. (The iPhone
 // app's calendar looks the same.)
-const BUSY_RGB = "113, 113, 122"; // Tailwind zinc-500
+const BUSY_RGB = "142, 142, 147"; // Apple's system gray, see-through
 const busyOpacity = (busy: number, total: number) => 0.2 + 0.4 * (busy / total);
+const ALL_BUSY = "#636366"; // Apple's darker system gray, solid
+const personalBusy = { backgroundColor: `rgba(${BUSY_RGB}, ${busyOpacity(1, 2)})` };
 
 // How a block is colored/labeled. shortLabel is for phones, where each day
 // column is only ~45px wide.
@@ -519,26 +521,26 @@ function blockLook(
   nameOf: (id: string) => string,
 ) {
   const busy = segment.busyMemberIds;
-  const free = { className: "hover:bg-zinc-50 dark:hover:bg-zinc-900", label: "", shortLabel: "", style: {} };
+  const free = { className: "hover:bg-muted", label: "", shortLabel: "", style: {} };
 
   if (variant === "personal") {
     return busy.length
-      ? { className: "bg-zinc-300 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-100", label: "Busy", shortLabel: "Busy", style: {} }
+      ? { className: "text-ink", label: "Busy", shortLabel: "Busy", style: personalBusy }
       : free;
   }
 
   if (memberCount === 0 || busy.length === 0) return free;
   if (busy.length >= memberCount) {
     return {
-      className: "bg-zinc-500 font-medium text-white dark:bg-zinc-600",
+      className: "font-medium text-white",
       label: memberCount === 1 ? "Busy" : "Everyone busy",
       shortLabel: memberCount === 1 ? "Busy" : "All busy",
-      style: {},
+      style: { backgroundColor: ALL_BUSY },
     };
   }
   // Some busy: name them when there's room ("Sam & Alex busy").
   return {
-    className: "text-zinc-900 dark:text-zinc-100",
+    className: "text-ink",
     label: busy.length <= 2 ? `${busy.map(nameOf).join(" & ")} busy` : `${busy.length} busy`,
     shortLabel: `${busy.length} busy`,
     style: { backgroundColor: `rgba(${BUSY_RGB}, ${busyOpacity(busy.length, memberCount)})` },
@@ -547,7 +549,7 @@ function blockLook(
 
 function WeekNav({ weekOffset, first, last }: { weekOffset: number; first: Date; last: Date }) {
   const pathname = usePathname();
-  const linkClass = "rounded-lg border border-zinc-200 px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-800 dark:hover:bg-zinc-900";
+  const linkClass = "rounded-lg border border-line bg-surface px-3 py-1 text-sm hover:bg-muted";
   return (
     <div className="flex items-center justify-between">
       <h2 className="text-lg font-medium">
@@ -578,24 +580,24 @@ function Legend({ variant, hasPlans }: { variant: Props["variant"]; hasPlans: bo
   const swatch = "inline-block h-3 w-3 rounded-sm align-middle";
   if (variant === "personal" && !hasPlans) return null;
   return (
-    <div className="flex flex-wrap gap-4 text-sm text-zinc-600 dark:text-zinc-400">
+    <div className="flex flex-wrap gap-4 text-sm text-secondary">
       {variant === "group" ? (
         <>
-          <span><span className={`${swatch} border border-zinc-300 dark:border-zinc-700`} /> Everyone free</span>
+          <span><span className={`${swatch} border border-line`} /> Everyone free</span>
           <span><span className={swatch} style={{ backgroundColor: `rgba(${BUSY_RGB}, ${busyOpacity(1, 3)})` }} /> Some busy</span>
-          <span><span className={`${swatch} bg-zinc-500 dark:bg-zinc-600`} /> Everyone busy</span>
+          <span><span className={swatch} style={{ backgroundColor: ALL_BUSY }} /> Everyone busy</span>
         </>
       ) : (
-        <span><span className={`${swatch} bg-zinc-300 dark:bg-zinc-700`} /> Busy</span>
+        <span><span className={swatch} style={personalBusy} /> Busy</span>
       )}
       {/* Plans use their group's color; a sample color keeps these swatches
           from looking like gray busy time. */}
-      <span><span className={`${swatch} bg-violet-500`} /> Plan you&apos;re going to</span>
-      <span><span className={`${swatch} border-2 border-dashed border-violet-500`} /> Plan you haven&apos;t answered</span>
+      <span><span className={`${swatch} bg-accent`} /> Plan you&apos;re going to</span>
+      <span><span className={`${swatch} border-2 border-dashed border-accent`} /> Plan you haven&apos;t answered</span>
       {variant === "group" && (
         <>
-          <span className="text-zinc-500 sm:hidden">Tap a time to see who&apos;s free, or hold and drag to propose one.</span>
-          <span className="hidden text-zinc-500 sm:inline">Hover to see who&apos;s free. Click or drag to propose a time.</span>
+          <span className="text-secondary sm:hidden">Tap a time to see who&apos;s free, or hold and drag to propose one.</span>
+          <span className="hidden text-secondary sm:inline">Hover to see who&apos;s free. Click or drag to propose a time.</span>
         </>
       )}
     </div>
@@ -611,7 +613,7 @@ function HoverCard({ x, y, children }: { x: number; y: number; children: React.R
   const top = y + 160 > window.innerHeight ? y - 150 : y + 14;
   return (
     <div
-      className="pointer-events-none fixed z-50 rounded-lg border border-zinc-200 bg-white p-3 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+      className="pointer-events-none fixed z-50 rounded-lg border border-line bg-surface p-3 text-sm shadow-lg"
       style={{ left, top, width }}
     >
       {children}
@@ -623,11 +625,11 @@ function HoverCard({ x, y, children }: { x: number; y: number; children: React.R
 // until closed or another time is tapped.
 function TapCard({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-x-3 bottom-3 z-50 rounded-xl border border-zinc-200 bg-white p-4 text-sm shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+    <div className="fixed inset-x-3 bottom-3 z-50 rounded-xl border border-line bg-surface p-4 text-sm shadow-xl">
       <button
         onClick={onClose}
         aria-label="Close"
-        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-lg text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+        className="absolute right-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-lg text-secondary hover:bg-muted"
       >
         ×
       </button>
@@ -653,14 +655,14 @@ function SegmentDetails({
     <>
       <div className="font-medium">{formatRange(new Date(segment.start), new Date(segment.end))}</div>
       {variant === "personal" ? (
-        <div className="mt-1 text-zinc-600 dark:text-zinc-400">{busy.length ? "Busy" : "Free"}</div>
+        <div className="mt-1 text-secondary">{busy.length ? "Busy" : "Free"}</div>
       ) : (
         <div className="mt-1 space-y-1">
-          <div className="text-emerald-700 dark:text-emerald-400">
+          <div className="text-positive">
             Free ({free.length}): {free.map(nameOf).join(", ") || "nobody"}
           </div>
           {busy.length > 0 && (
-            <div className="text-zinc-600 dark:text-zinc-400">
+            <div className="text-secondary">
               Busy ({busy.length}): {busy.map(nameOf).join(", ")}
             </div>
           )}
@@ -682,18 +684,18 @@ function PlanDetails({ plan, viewerId, showGroup }: { plan: CalendarPlan; viewer
     <>
       <div className="font-semibold">{plan.title}</div>
       {showGroup && (
-        <div className="flex items-center gap-1.5 text-xs text-zinc-500">
+        <div className="flex items-center gap-1.5 text-xs text-secondary">
           <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: plan.color.hex }} />
           {plan.groupName}
         </div>
       )}
       <div className="mt-1">{formatRange(new Date(plan.start), new Date(plan.end))}</div>
-      {plan.repeatLabel && <div className="text-xs text-zinc-500">{plan.repeatLabel}</div>}
-      {plan.location && <div className="mt-1 text-zinc-600 dark:text-zinc-400">{plan.location}</div>}
-      <div className="mt-1 text-zinc-600 dark:text-zinc-400">
+      {plan.repeatLabel && <div className="text-xs text-secondary">{plan.repeatLabel}</div>}
+      {plan.location && <div className="mt-1 text-secondary">{plan.location}</div>}
+      <div className="mt-1 text-secondary">
         Going ({going.length}): {going.join(", ") || "nobody yet"}
       </div>
-      <div className="mt-1 text-xs text-zinc-500">{status}. Click to open.</div>
+      <div className="mt-1 text-xs text-secondary">{status}. Click to open.</div>
     </>
   );
 }

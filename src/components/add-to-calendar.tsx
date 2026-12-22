@@ -38,7 +38,7 @@ export function AddToCalendar({ plan, includeGoogle }: { plan: SerializedPlan; i
   });
 
   const buttonClass =
-    "rounded-lg border border-zinc-300 px-4 py-2 text-center font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+    "rounded-lg border border-line px-4 py-2 text-center font-medium hover:bg-muted";
   return (
     <div className="flex flex-wrap gap-2">
       {includeGoogle && (

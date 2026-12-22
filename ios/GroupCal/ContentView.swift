@@ -46,13 +46,12 @@ private struct SignInView: View {
     var body: some View {
         VStack(spacing: 20) {
             Spacer()
-            Image(systemName: "calendar.badge.clock")
-                .font(.system(size: 64))
-                .foregroundStyle(.green)
+            BirdMark()
+                .frame(width: 150)
             Text("See when your group is free")
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
-            Text("Connect your Google Calendar. We only ever see busy/free times, never what your events are.")
+            Text("Connect your Google Calendar. Coucal sees only when you're busy, not what your events are.")
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             Spacer()
@@ -109,7 +108,6 @@ private struct SignedInView: View {
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.green)
                 .listRowSeparator(.hidden)
             }
             Section("Signed in as") {

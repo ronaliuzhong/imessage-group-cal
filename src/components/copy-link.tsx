@@ -25,11 +25,11 @@ export function CopyLink({ path, label }: { path: string; label: string }) {
         value={url}
         aria-label={label}
         onFocus={(e) => e.target.select()}
-        className="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-zinc-50 px-3 py-2 font-mono text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300"
+        className="min-w-0 flex-1 rounded-lg border border-line bg-muted px-3 py-2 font-mono text-xs text-ink"
       />
       <button
         onClick={copy}
-        className="shrink-0 rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white hover:bg-emerald-700"
+        className="shrink-0 rounded-lg bg-accent px-4 py-2 font-medium text-white hover:opacity-90"
       >
         {copied ? "Copied!" : "Copy link"}
       </button>

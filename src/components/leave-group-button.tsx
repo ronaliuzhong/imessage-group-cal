@@ -18,7 +18,7 @@ export function LeaveGroupButton({ groupId, isLastMember }: { groupId: string; i
     >
       <SubmitButton
         pendingLabel="Leaving…"
-        className="text-sm text-red-600 underline hover:text-red-700 dark:text-red-400"
+        className="text-sm text-destructive underline hover:opacity-80"
       >
         {isLastMember ? "Leave and delete group" : "Leave group"}
       </SubmitButton>

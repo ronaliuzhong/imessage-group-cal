@@ -9,6 +9,7 @@ import { WeekCalendar } from "@/components/week-calendar";
 import { CalendarSettings } from "@/components/calendar-settings";
 import { DeleteAccountButton } from "@/components/delete-account-button";
 import { ColorPicker } from "@/components/color-picker";
+import { Bird } from "@/components/logo";
 import { viewerGroupColor } from "@/lib/colors";
 import { fetchWindow, loadMembersBusy, parseWeekOffset } from "@/lib/calendar-data";
 import { prisma } from "@/lib/db";
@@ -56,7 +57,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <section className="flex flex-col gap-3">
           <h1 className="text-2xl font-semibold">Your week</h1>
           {me.busy && missing.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm dark:border-amber-700 dark:bg-amber-950">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-fill px-4 py-3 text-sm">
               <div>
                 <p>Reconnect Google so Coucal can:</p>
                 <ul className="list-disc pl-5">
@@ -85,7 +86,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <aside className="flex flex-col gap-4">
           <h2 className="text-lg font-medium">Your groups</h2>
           {memberships.length === 0 ? (
-            <p className="text-sm text-zinc-500">
+            <p className="text-sm text-secondary">
               No groups yet. Create one, then text the invite link to your friends.
             </p>
           ) : (
@@ -94,11 +95,11 @@ export default async function Home({ searchParams }: PageProps<"/">) {
                 <li key={group.id}>
                   <Link
                     href={`/groups/${group.id}`}
-                    className="block rounded-lg border border-zinc-200 border-l-4 px-4 py-3 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
+                    className="block rounded-lg border border-line border-l-4 px-4 py-3 hover:bg-muted bg-surface"
                     style={{ borderLeftColor: viewerGroupColor(group, { color }).hex }}
                   >
                     <div className="font-medium">{group.name}</div>
-                    <div className="text-sm text-zinc-500">
+                    <div className="text-sm text-secondary">
                       {group._count.members} {group._count.members === 1 ? "member" : "members"}
                     </div>
                   </Link>
@@ -107,7 +108,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
             </ul>
           )}
 
-          <form action={createGroup} className="flex flex-col gap-2 rounded-lg border border-dashed border-zinc-300 p-4 dark:border-zinc-700">
+          <form action={createGroup} className="flex flex-col gap-2 rounded-lg border border-dashed border-line p-4">
             <label htmlFor="group-name" className="text-sm font-medium">
               New group
             </label>
@@ -117,12 +118,12 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               required
               maxLength={60}
               placeholder="Roommates"
-              className="rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700"
+              className="rounded-md border border-line bg-surface px-3 py-2"
             />
             <ColorPicker name="color" />
             <SubmitButton
               pendingLabel="Creating…"
-              className="rounded-lg bg-black px-4 py-2 font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+              className="rounded-lg bg-accent px-4 py-2 font-medium text-white hover:opacity-90"
             >
               Create group
             </SubmitButton>
@@ -141,55 +142,63 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 // see in someone's Google Calendar (Google's review checks for this).
 function Landing({ deleted }: { deleted: boolean }) {
   const steps = [
-    ["Connect Google Calendar", "Sign in with Google so Coucal knows when you're busy."],
-    ["Start Coucal in a group chat", "Send the invite in iMessage, or share the group link. Friends join with one tap."],
-    ["Pick a time everyone's free", "See the overlap at a glance, propose a plan, and it lands in everyone's calendar."],
+    "Sign in with Google and allow Coucal to see when you're busy.",
+    "In an iMessage group chat, open Coucal and send the invite. Friends join by tapping it. On the web, share the group's invite link instead.",
+    "Coucal shows the times when everyone in the group is free. Tap one to propose a plan.",
+    "Everyone who taps Going gets the plan added to their Google Calendar.",
   ];
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4 py-12 sm:px-6 sm:py-20">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-8 px-4 py-10 sm:py-16">
       {deleted && (
-        <p className="rounded-lg bg-zinc-100 px-4 py-3 text-sm dark:bg-zinc-900">
+        <p className="rounded-xl bg-surface px-4 py-3 text-sm">
           Your account was deleted. Thanks for trying Coucal.
         </p>
       )}
-      <section className="flex flex-col gap-5">
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Coucal</h1>
-        <p className="text-lg text-zinc-600 dark:text-zinc-400">
-          See when your group chat is free, pulled straight from everyone&apos;s Google Calendar. No polls
-          to fill out. Coucal only ever sees <strong>busy/free</strong> times, never what your events are.
+      <section className="flex flex-col gap-4">
+        <Bird className="h-16 w-auto self-start text-accent" />
+        <h1 className="text-4xl font-bold">Coucal</h1>
+        <p className="text-lg">
+          Coucal shows when everyone in a group chat is free, using each person&apos;s Google Calendar. It sees
+          only when you&apos;re busy, not what your events are.
         </p>
         <div>
           <SignInButton label="Sign in with Google" />
         </div>
-        <p className="text-sm text-zinc-500">
-          Coucal works in your web browser, and as an iMessage app on iPhone (in testing).
+        <p className="text-sm text-secondary">
+          Available on the web. The iMessage app for iPhone is in testing.
         </p>
       </section>
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-xl font-semibold">How it works</h2>
-        <ol className="grid gap-3 sm:grid-cols-3">
-          {steps.map(([title, text], i) => (
-            <li key={title} className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
-              <div className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">{i + 1}</div>
-              <div className="mt-1 font-medium">{title}</div>
-              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{text}</p>
-            </li>
+      <Group title="How it works">
+        <ol className="flex list-decimal flex-col gap-3 pl-5">
+          {steps.map((step) => (
+            <li key={step}>{step}</li>
           ))}
         </ol>
-      </section>
+      </Group>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold">What Coucal can see in your Google account</h2>
-        <ul className="flex list-disc flex-col gap-1 pl-5 text-zinc-600 dark:text-zinc-400">
-          <li>When you&apos;re busy or free, from the calendars you own (not event names, places, notes or guests).</li>
+      <Group title="What Coucal can see in your Google account">
+        <ul className="flex list-disc flex-col gap-3 pl-5">
+          <li>When you&apos;re busy or free, from the calendars you own. Not event names, places, notes or guests.</li>
           <li>The names of your calendars, shown only to you, so you can choose which ones count.</li>
           <li>A separate &quot;Coucal&quot; calendar it creates, where plans you&apos;re going to are added.</li>
         </ul>
-        <p className="text-sm text-zinc-500">
-          Details in our <Link href="/privacy" className="underline">privacy policy</Link>. You can delete your account at any time.
+        <p className="mt-3 text-sm text-secondary">
+          Full details are in the <Link href="/privacy" className="underline">privacy policy</Link>. You can
+          delete your account at any time.
         </p>
-      </section>
+      </Group>
     </main>
+  );
+}
+
+// A white box on the gray page with a small heading above it, like the
+// grouped lists in iPhone Settings.
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="px-4 text-sm text-secondary">{title}</h2>
+      <div className="rounded-xl bg-surface p-4">{children}</div>
+    </section>
   );
 }

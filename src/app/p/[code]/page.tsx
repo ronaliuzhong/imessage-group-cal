@@ -53,7 +53,7 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
     return (
       <Card>
         <h1 className="text-2xl font-semibold">This plan link doesn&apos;t work</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-secondary">
           It may have been mistyped, or the group was deleted.
         </p>
         <Link href="/" className="underline">Go to Coucal</Link>
@@ -86,12 +86,12 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
           shows the sign-in screen for signed-out visitors). */}
       <Link
         href={isMember ? `/groups/${plan.group.id}` : "/"}
-        className="-mb-2 self-start text-sm text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100"
+        className="-mb-2 self-start text-sm text-secondary hover:text-ink"
       >
         ← {isMember ? plan.group.name : "Coucal"}
       </Link>
       <div className="flex items-center justify-between gap-4">
-        <p className="flex items-center gap-2 text-sm uppercase tracking-wide text-zinc-500">
+        <p className="flex items-center gap-2 text-sm uppercase tracking-wide text-secondary">
           {/* Signed in: the dot is your color for this plan; click to change it. */}
           {viewerId ? (
             <PlanColorButton planId={plan.id} color={color} groupColor={groupColorForViewer} hasOwnColor={Boolean(ownPlanColor)} />
@@ -103,23 +103,23 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
         {isMember && !plan.cancelledAt && (
           <Link
             href={`/p/${code}/edit${atParam}`}
-            className="text-sm text-zinc-500 underline hover:text-zinc-900 dark:hover:text-zinc-100"
+            className="text-sm text-secondary underline hover:text-ink"
           >
             Edit
           </Link>
         )}
       </div>
-      <h1 className={`text-3xl font-semibold ${plan.cancelledAt ? "text-zinc-400 line-through" : ""}`}>
+      <h1 className={`text-3xl font-semibold ${plan.cancelledAt ? "text-secondary line-through" : ""}`}>
         {shown.title}
       </h1>
 
       {plan.cancelledAt && (
-        <p className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+        <p className="rounded-lg border border-destructive/40 bg-destructive-fill px-4 py-3 text-destructive">
           This plan was cancelled. It&apos;s been taken off everyone&apos;s Google Calendar.
         </p>
       )}
       {continuedAs && (
-        <p className="rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+        <p className="rounded-lg border border-line bg-muted px-4 py-3 text-sm">
           Later dates of this plan were changed and continue as{" "}
           <Link href={`/p/${continuedAs.shareCode}`} className="font-medium underline">
             {continuedAs.title}
@@ -132,9 +132,9 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
         <p className="text-lg">
           <LocalTimeRange start={shown.start.toISOString()} end={shown.end.toISOString()} />
         </p>
-        {repeats && <p className="text-sm text-zinc-500">{repeats}</p>}
+        {repeats && <p className="text-sm text-secondary">{repeats}</p>}
         {shown.changes.length > 0 && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
+          <p className="text-sm text-warning">
             Just this date has a different {describeChanges(shown.changes)}.
           </p>
         )}
@@ -143,14 +143,14 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
             href={mapsUrl(shown.location)}
             target="_blank"
             rel="noopener noreferrer"
-            className="self-start text-zinc-700 underline hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-zinc-100"
+            className="self-start text-ink underline hover:text-ink"
           >
             {shown.location}
           </a>
         )}
       </div>
-      {shown.notes && <p className="whitespace-pre-line text-zinc-700 dark:text-zinc-300">{shown.notes}</p>}
-      <p className="text-sm text-zinc-500">
+      {shown.notes && <p className="whitespace-pre-line text-ink">{shown.notes}</p>}
+      <p className="text-sm text-secondary">
         Proposed by {plan.createdBy ? (plan.createdBy.name ?? plan.createdBy.email) : "a former member"}
         {isPast && ". This has already happened."}
       </p>
@@ -196,7 +196,7 @@ async function PlanActions({
 
   return (
     <>
-      <section className="flex flex-col gap-3 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <section className="flex flex-col gap-3 border-t border-line pt-4">
         <h2 className="font-medium">Are you going?</h2>
         {viewerId ? (
           <>
@@ -209,7 +209,7 @@ async function PlanActions({
             />
             {myResponse === "GOING" && <CalendarStatus added={onCalendar} canAdd={canAddToGoogle} code={code} />}
             {!myResponse && canAddToGoogle && (
-              <p className="text-sm text-zinc-500">Tap Going and it&apos;s added to your Google Calendar.</p>
+              <p className="text-sm text-secondary">Tap Going and it&apos;s added to your Google Calendar.</p>
             )}
           </>
         ) : (
@@ -220,17 +220,17 @@ async function PlanActions({
             show strangers who's in the group. */}
         {viewerId ? (
           <div className="flex flex-col gap-1 text-sm">
-            <p className="text-emerald-700 dark:text-emerald-400">
+            <p className="text-positive">
               Going{repeating && " this time"} ({going.length}): {going.map((r) => nameOf(r.user)).join(", ") || "nobody yet"}
             </p>
             {notGoing.length > 0 && (
-              <p className="text-zinc-600 dark:text-zinc-400">
+              <p className="text-secondary">
                 Can&apos;t make it ({notGoing.length}): {notGoing.map((r) => nameOf(r.user)).join(", ")}
               </p>
             )}
           </div>
         ) : (
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-secondary">
             {going.length} going{notGoing.length > 0 && ` · ${notGoing.length} can't make it`}
           </p>
         )}
@@ -240,8 +240,8 @@ async function PlanActions({
 
       {/* Manual options: for people who aren't signed in, or who use Apple
           Calendar instead of Google. */}
-      <section className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <h2 className="text-sm font-medium text-zinc-500">
+      <section className="flex flex-col gap-2 border-t border-line pt-4">
+        <h2 className="text-sm font-medium text-secondary">
           {viewerId ? "Add it somewhere else" : "Add it to your calendar"}
         </h2>
         <AddToCalendar
@@ -265,8 +265,8 @@ async function PlanActions({
         />
       </section>
 
-      <section className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-        <h2 className="text-sm font-medium text-zinc-500">Share this plan</h2>
+      <section className="flex flex-col gap-2 border-t border-line pt-4">
+        <h2 className="text-sm font-medium text-secondary">Share this plan</h2>
         <CopyLink path={`/p/${code}`} label="Plan link" />
       </section>
     </>
@@ -291,8 +291,8 @@ function OtherDates({
   const mark = { GOING: "✓ Going", NOT_GOING: "✗ Can't" } as const;
 
   return (
-    <section className="flex flex-col gap-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
-      <h2 className="text-sm font-medium text-zinc-500">Upcoming dates</h2>
+    <section className="flex flex-col gap-2 border-t border-line pt-4">
+      <h2 className="text-sm font-medium text-secondary">Upcoming dates</h2>
       <ul className="flex flex-col gap-1 text-sm">
         {dates.map((d) => {
           const response = viewerId ? responseFor(viewerId, d.originalStart, plan.rsvps, plan.occurrenceRsvps) : null;
@@ -301,18 +301,18 @@ function OtherDates({
             <li key={d.originalStart.toISOString()}>
               <Link
                 href={`/p/${code}?at=${encodeURIComponent(d.originalStart.toISOString())}`}
-                className={`flex justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-900 ${
-                  current ? "bg-zinc-100 font-medium dark:bg-zinc-900" : ""
+                className={`flex justify-between gap-3 rounded-md px-2 py-1.5 hover:bg-muted ${
+                  current ? "bg-muted font-medium" : ""
                 }`}
               >
                 <span>
                   <LocalTimeRange start={d.start.toISOString()} end={d.end.toISOString()} short />
                   {d.changes.length > 0 && (
-                    <span className="text-amber-700 dark:text-amber-400"> · different {describeChanges(d.changes)}</span>
+                    <span className="text-warning"> · different {describeChanges(d.changes)}</span>
                   )}
                 </span>
                 {response && (
-                  <span className={response === "GOING" ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-500"}>
+                  <span className={response === "GOING" ? "text-positive" : "text-secondary"}>
                     {mark[response]}
                   </span>
                 )}
@@ -329,7 +329,7 @@ function OtherDates({
 function CalendarStatus({ added, canAdd, code }: { added: boolean; canAdd: boolean; code: string }) {
   if (added) {
     return (
-      <p className="text-sm text-emerald-700 dark:text-emerald-400">
+      <p className="text-sm text-positive">
         ✓ On your Google Calendar (in the &quot;Coucal&quot; calendar).
       </p>
     );
@@ -337,7 +337,7 @@ function CalendarStatus({ added, canAdd, code }: { added: boolean; canAdd: boole
   if (!canAdd) {
     return (
       <div className="flex flex-col gap-2 text-sm">
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="text-secondary">
           Reconnect Google to have plans added to your calendar automatically.
         </p>
         <SignInButton label="Reconnect Google Calendar" redirectTo={`/p/${code}`} />
@@ -345,7 +345,7 @@ function CalendarStatus({ added, canAdd, code }: { added: boolean; canAdd: boole
     );
   }
   return (
-    <p className="text-sm text-amber-700 dark:text-amber-400">
+    <p className="text-sm text-warning">
       Couldn&apos;t add it to your Google Calendar. Tap Going again to retry.
     </p>
   );

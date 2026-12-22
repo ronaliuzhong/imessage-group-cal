@@ -6,10 +6,10 @@ import { CONTACT_EMAIL } from "@/lib/site";
 // homepage).
 export function SiteFooter() {
   return (
-    <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap gap-x-4 gap-y-1 px-4 py-6 text-xs text-zinc-500 sm:px-6">
+    <footer className="mx-auto mt-auto flex w-full max-w-6xl flex-wrap justify-center gap-x-4 gap-y-1 px-4 py-6 text-xs text-secondary sm:px-6">
       <span>© Coucal</span>
-      <Link href="/privacy" className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">Privacy policy</Link>
-      <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-zinc-900 hover:underline dark:hover:text-zinc-100">
+      <Link href="/privacy" className="hover:text-ink hover:underline">Privacy policy</Link>
+      <a href={`mailto:${CONTACT_EMAIL}`} className="hover:text-ink hover:underline">
         Contact: {CONTACT_EMAIL}
       </a>
     </footer>

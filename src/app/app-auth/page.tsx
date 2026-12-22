@@ -12,7 +12,7 @@ export default async function AppAuthPage({ searchParams }: PageProps<"/app-auth
     return (
       <Shell>
         <h1 className="text-2xl font-semibold">This sign-in link doesn&apos;t work</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">Close this window and try signing in from the app again.</p>
+        <p className="text-secondary">Close this window and try signing in from the app again.</p>
       </Shell>
     );
   }
@@ -23,7 +23,7 @@ export default async function AppAuthPage({ searchParams }: PageProps<"/app-auth
   return (
     <Shell>
       <h1 className="text-2xl font-semibold">Sign in to Coucal</h1>
-      <p className="text-zinc-600 dark:text-zinc-400">
+      <p className="text-secondary">
         Connect your Google Calendar so your group can see when you&apos;re free. We only ever
         see <strong>busy/free</strong> times, never what your events are.
       </p>

@@ -110,7 +110,7 @@ private struct SignInPanel: View {
         VStack(spacing: 12) {
             Text("See when your group is free")
                 .font(.headline)
-            Text("Connect your Google Calendar. We only ever see busy/free times, never what your events are.")
+            Text("Connect your Google Calendar. Coucal sees only when you're busy, not what your events are.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

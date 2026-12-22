@@ -151,7 +151,7 @@ export function PlanFormFields({
   allowRepeatChange?: boolean;
 }) {
   const set = (changes: Partial<PlanDraft>) => onChange({ ...draft, ...changes });
-  const inputClass = "rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
+  const inputClass = "rounded-md border border-line bg-surface px-3 py-2";
   // When editing, keep an unusual existing length selectable.
   const durations = DURATIONS.includes(draft.durationMinutes)
     ? DURATIONS
@@ -236,7 +236,7 @@ function RepeatPicker({
   // quick choice, so the panel doesn't vanish mid-edit.
   const [custom, setCustom] = useState(() => presetOf(repeat, start) === "custom");
   const preset = custom ? "custom" : presetOf(repeat, start);
-  const selectClass = "rounded-md border border-zinc-300 bg-transparent px-3 py-2 dark:border-zinc-700";
+  const selectClass = "rounded-md border border-line bg-surface px-3 py-2";
   const summary =
     repeat &&
     repeatLabel({
@@ -281,7 +281,7 @@ function RepeatPicker({
       {preset === "custom" && repeat && (
         <CustomRepeat start={start} repeat={repeat} onChange={onChange} />
       )}
-      {summary && preset === "custom" && <p className="text-xs text-zinc-500">{summary}</p>}
+      {summary && preset === "custom" && <p className="text-xs text-secondary">{summary}</p>}
     </div>
   );
 }
@@ -296,14 +296,14 @@ function CustomRepeat({
   onChange: (repeat: RepeatInput) => void;
 }) {
   const set = (changes: Partial<RepeatInput>) => onChange({ ...repeat, ...changes });
-  const fieldClass = "rounded-md border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700";
+  const fieldClass = "rounded-md border border-line bg-surface px-2 py-1";
   const units: Record<Frequency, string> = { DAILY: "day", WEEKLY: "week", MONTHLY: "month" };
   const days = selectedDays(repeat, start);
   // A sensible default end date: three months after the start.
   const defaultUntil = toDateValue(new Date(start.getFullYear(), start.getMonth() + 3, start.getDate()));
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+    <div className="flex flex-col gap-3 rounded-lg border border-line p-3 text-sm bg-surface">
       <div className="flex flex-wrap items-center gap-2">
         <span>Repeat every</span>
         <input
@@ -353,8 +353,8 @@ function CustomRepeat({
                   }
                   className={`h-8 w-8 rounded-full text-xs font-medium disabled:cursor-not-allowed ${
                     on
-                      ? "bg-emerald-600 text-white"
-                      : "bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-200"
+                      ? "bg-accent text-white"
+                      : "bg-muted text-ink hover:bg-muted"
                   }`}
                 >
                   {letter}

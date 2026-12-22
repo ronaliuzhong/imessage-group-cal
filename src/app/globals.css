@@ -1,22 +1,42 @@
 @import "tailwindcss";
 
+/* Coucal's colors, modeled on Apple's own (the iPhone app uses the real
+   ones), with coucal red for main buttons and highlights. Use the names
+   (bg-surface, text-secondary, border-line...) instead of raw Tailwind
+   colors. The site is light only, even when the device is in dark mode. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light; /* keep the browser's own controls light too */
+  --page: #f2f2f7; /* page background (Apple's grouped gray) */
+  --surface: #ffffff; /* cards, inputs, the calendar */
+  --muted: #e5e5ea; /* hover, pills, quiet boxes */
+  --ink: #000000; /* main text and main buttons */
+  --secondary: #6c6c70; /* smaller, less important text */
+  --line: #d1d1d6; /* borders and dividers */
+  --accent: #c42b27; /* coucal red: today, your plans, the logo */
+  --positive: #248a3d; /* free, going */
+  --warning: #b25000; /* someone is busy, needs attention */
+  --warning-fill: #fff4e5;
+  --destructive: #d70015; /* delete, cancel, leave */
+  --destructive-fill: #fff0f0;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-ink: var(--ink);
+  --color-secondary: var(--secondary);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-positive: var(--positive);
+  --color-warning: var(--warning);
+  --color-warning-fill: var(--warning-fill);
+  --color-destructive: var(--destructive);
+  --color-destructive-fill: var(--destructive-fill);
+  /* Apple's system font (San Francisco) on Apple devices; each other
+     system's own font elsewhere. Nothing to download. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 }
 
 /* iPhones zoom in on any text box under 16px when you tap it. */
@@ -29,6 +49,6 @@
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--page);
+  color: var(--ink);
 }
