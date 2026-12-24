@@ -47,7 +47,11 @@ export function EditPlanForm({
 
   function cancel(scope: EditScope) {
     setAsking(null);
-    startTransition(() => cancelPlan(planId, scope, occurrence));
+    setError(null);
+    startTransition(async () => {
+      const result = await cancelPlan(planId, scope, occurrence);
+      setError(result.error);
+    });
   }
 
   return (

@@ -171,30 +171,40 @@ Steps:
 
 ## Future idea: public events (from inSession)
 
-Added 2026-11-16, to work through later. Not started.
+Added 2026-11-16. Rollout planned, implementation not started.
 
-Some events can be marked **public**, so the group sees what the event is
-(not just "busy") and can **request to join**. Example: "Studying 4–8 PM" is
-public, and a friend asks to join.
+A group plan invites everyone up front. A public event says “I'm studying
+from 4–8 PM anyway. Ask if you want to join.” Here, **public** means visible
+only to groups the owner chooses. Everything else stays private by default.
 
-- **Requesting and approving** each offer a choice: keep the event public or
-  close it.
-- **Kept public:** others can still see it and ask to join. Either the name
-  changes to include who's joined, or the event shows a "who's going" list
-  so people can decide whether to join too.
-- **Closed:** whoever joined stays joined, and everyone else goes back to
-  seeing plain "busy", with no event name and no way to request.
+### First release (Option A) — Share with one group
 
-Questions to settle first:
+- Create the event in Coucal. When starting from a group chat, select that
+  group automatically. Keep the existing Google Calendar permissions and
+  continue to read only free/busy information from personal calendars.
+- Group members can see the activity and ask to join. The owner approves or
+  declines each request.
+- While the event is open, others in the group can see who's going and ask
+  to join. When it closes, the owner and approved participants keep access.
+  Everyone else goes back to seeing only “busy” and can no longer request
+  to join.
 
-- **Privacy rule:** Coucal shows free/busy only, never event details. Public
-  events are a deliberate, per-event exception chosen by the owner; keep
-  everything else private by default.
-- **Where public events come from:** marking an existing Google Calendar
-  event public would mean reading event details, a *sensitive* Google
-  permission that needs Google's full verification. Creating public events
-  inside Coucal (like plans) avoids that and keeps today's permissions.
-- How it differs from a plan: a plan invites everyone up front; a public
-  event is "I'm doing this anyway, ask if you want in".
-- Where requests and approvals appear: a bubble in the group chat, a
-  notification, or both.
+**Design for Option B from day one.** The person who creates the event owns
+it. Store which groups can see it separately from ownership. Limit sharing
+to one group in the first release so nobody has to manage multiple audiences.
+
+### Later (Option B) — Share one event with multiple groups
+
+Let the owner share the same activity with several groups, such as roommates
+and college friends. Keep one event, one set of requests and participants,
+and one calendar entry per attendee. A location change or decision to close
+the event applies across all groups.
+
+### Open questions
+
+- Before launch, should a requester be able to suggest closing the event
+  after approval? Who makes the final decision?
+- Where should requests and approvals appear — in Coucal, in a group chat
+  bubble, in a notification, or some combination?
+- Before enabling multiple groups, decide whose names and attendance each
+  group can see. Avoid revealing identities across groups by default.

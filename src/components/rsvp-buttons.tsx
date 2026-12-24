@@ -35,11 +35,16 @@ export function RsvpButtons({
 }) {
   const [asking, setAsking] = useState<Response | null>(null);
   const dateLabel = useDateLabel(occurrenceStart);
+  const [failed, setFailed] = useState(false);
   const [saving, startTransition] = useTransition();
 
   function answer(response: Response, justThisOne: boolean) {
     setAsking(null);
-    startTransition(() => setRsvp(planId, response, justThisOne ? occurrence : null));
+    setFailed(false);
+    startTransition(async () => {
+      const saved = await setRsvp(planId, response, justThisOne ? occurrence : null);
+      setFailed(!saved);
+    });
   }
 
   function choose(response: Response) {
@@ -75,6 +80,7 @@ export function RsvpButtons({
         {saving && <span className="self-center text-sm text-secondary">Saving…</span>}
       </div>
 
+      {failed && <p role="alert" className="text-sm text-destructive">Couldn’t save your RSVP. Refresh the plan and try again.</p>}
       {occurrence && myResponse && !asking && (
         <p className="text-xs text-secondary">
           {answeredAll ? "Your answer for every date." : `Your answer for ${dateLabel} only.`}

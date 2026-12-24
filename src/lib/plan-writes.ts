@@ -5,7 +5,7 @@ import { normalizeColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
 import { deleteEvent } from "@/lib/google";
 import { parsePlanInput, type PlanInput } from "@/lib/plan-input";
-import { findOccurrence } from "@/lib/plan-occurrences";
+import { resolvePlanScope } from "@/lib/plan-scope";
 
 // Creating plans and answering them. Shared by the website's Server Actions
 // and the iPhone app's endpoints, so both behave the same (including keeping
@@ -40,22 +40,10 @@ export async function createPlanFor(
   return { plan };
 }
 
-type PlanWithExceptions = Parameters<typeof findOccurrence>[0] & {
-  exceptions: Parameters<typeof findOccurrence>[1];
-};
-
-// Parses a "which date" value and checks it's a real date of the plan.
-export function parseOccurrence(plan: PlanWithExceptions, value: string | null | undefined): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-  return findOccurrence(plan, plan.exceptions, date) ? date : null;
-}
-
 // Going / can't make it. For repeating plans, `occurrence` is the date being
 // answered ("just this one"); leaving it out answers every date ("all of
 // them"), replacing any per-date answers. Their Google Calendar is updated to
-// match. Returns false if the plan doesn't exist or was cancelled.
+// match. Returns false if the plan or requested date is unavailable.
 export async function setRsvpFor(
   userId: string,
   planId: string,
@@ -65,7 +53,9 @@ export async function setRsvpFor(
   const plan = await prisma.plan.findUnique({ where: { id: planId }, include: { exceptions: true } });
   if (!plan || plan.cancelledAt) return false;
 
-  const originalStart = plan.repeatFreq ? parseOccurrence(plan, occurrence) : null;
+  const target = resolvePlanScope(plan, occurrence == null ? "all" : "this", occurrence);
+  if ("error" in target) return false;
+  const { originalStart } = target;
   if (originalStart) {
     await prisma.occurrenceRsvp.upsert({
       where: { planId_userId_originalStart: { planId, userId, originalStart } },

@@ -7,14 +7,15 @@ import { LeaveGroupButton } from "@/components/leave-group-button";
 import { LocalTimeRange } from "@/components/local-time";
 import { GroupColorButton } from "@/components/group-color-button";
 import { ReconnectNotice } from "@/components/reconnect-notice";
-import { fetchWindow, loadMembersBusy, parseWeekOffset } from "@/lib/calendar-data";
+import { loadMembersBusy } from "@/lib/calendar-data";
+import { fetchWindow, parseWeekOffset } from "@/lib/calendar-week";
 import { viewerGroupColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
 import { loadCalendarPlans } from "@/lib/plans";
 import { responsesFor, ruleOf, upcomingResolved } from "@/lib/plan-occurrences";
 import { repeatLabel } from "@/lib/recurrence";
 import { requireUser } from "@/lib/session";
-import type { CancelSnapshot } from "@/app/actions";
+import type { CancelSnapshot } from "@/lib/plan-cancellation";
 import { CancelToast } from "@/components/cancel-toast";
 
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {

@@ -1,3 +1,4 @@
+import { resolvePlanScope } from "./plan-scope";
 import { describe, expect, it } from "vitest";
 import {
   describeChanges,
@@ -182,5 +183,30 @@ describe("remapByPosition / shiftWeekdays", () => {
   it("moves weekdays by whole days, wrapping around the week", () => {
     expect(shiftWeekdays([6], 1)).toEqual([0]); // Sat → Sun
     expect(shiftWeekdays([1, 3], -1)).toEqual([0, 2]);
+  });
+});
+
+describe("resolvePlanScope", () => {
+  const series = { ...plan, exceptions: [] };
+  const single = { ...series, repeatFreq: null };
+
+  it.each(["this", "following"] as const)("rejects invalid %s requests without widening scope", (scope) => {
+    for (const date of [undefined, "", "invalid", "2026-10-23T23:00:00Z"]) {
+      expect(resolvePlanScope(series, scope, date)).toHaveProperty("error");
+    }
+    const cancelled = { ...plan, exceptions: [exception({ cancelled: true })] };
+    expect(resolvePlanScope(cancelled, scope, oct22.toISOString())).toHaveProperty("error");
+    expect(resolvePlanScope(single, scope, plan.start.toISOString())).toHaveProperty("error");
+  });
+
+  it("only expands following to all at the first occurrence", () => {
+    expect(resolvePlanScope(series, "following", plan.start.toISOString())).toEqual({ scope: "all", originalStart: plan.start });
+    expect(resolvePlanScope(series, "following", oct22.toISOString())).toEqual({ scope: "following", originalStart: oct22 });
+    expect(resolvePlanScope(series, "this", plan.start.toISOString())).toEqual({ scope: "this", originalStart: plan.start });
+  });
+
+  it("keeps series edit anchors and accepts iOS one-time edits", () => {
+    expect(resolvePlanScope(series, "all", oct22.toISOString())).toEqual({ scope: "all", originalStart: oct22 });
+    expect(resolvePlanScope(single, "all", plan.start.toISOString())).toEqual({ scope: "all", originalStart: null });
   });
 });

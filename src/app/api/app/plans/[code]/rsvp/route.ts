@@ -21,8 +21,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/app/plans/[
     if (plan.cancelledAt) return jsonError("This plan was cancelled.", 409);
 
     const occurrence = dateFromValue(body?.occurrence);
-    const justThisOne = plan.repeatFreq !== null && body?.scope === "this" && occurrence !== null;
-    await setRsvpFor(user.id, plan.id, response, justThisOne ? occurrence.toISOString() : null);
+    const scope = body?.scope === undefined ? "all" : body.scope;
+    if (scope !== "all" && scope !== "this") return jsonError("Choose this date or all dates.", 400);
+    if (scope === "this" && !occurrence) return jsonError("Choose a valid date.", 400);
+    const saved = await setRsvpFor(user.id, plan.id, response, scope === "this" ? occurrence?.toISOString() : null);
+    if (!saved) return jsonError("This plan or date is unavailable. Refresh and try again.", 409);
     return Response.json({ plan: await planSummary(code, user.id, occurrence) });
   });
 }

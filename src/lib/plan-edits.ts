@@ -5,7 +5,7 @@ import { carryOverDates, planAllEdit } from "@/lib/edit-all";
 import { deleteEvent } from "@/lib/google";
 import { parsePlanInput, repeatChanged, type PlanFields, type PlanInput } from "@/lib/plan-input";
 import { ruleOf, shiftWeekdays } from "@/lib/plan-occurrences";
-import { parseOccurrence } from "@/lib/plan-writes";
+import { resolvePlanScope, type EditScope } from "@/lib/plan-scope";
 import { isOccurrenceStart, localDate, seriesEnd } from "@/lib/recurrence";
 
 // Editing plans. Shared by the website's Server Actions and the iPhone app's
@@ -13,7 +13,7 @@ import { isOccurrenceStart, localDate, seriesEnd } from "@/lib/recurrence";
 // Calendar in step).
 
 // For repeating plans: which dates an edit or cancellation applies to.
-export type EditScope = "this" | "following" | "all";
+export type { EditScope } from "@/lib/plan-scope";
 
 // A plan the signed-in user may change: it exists, isn't cancelled, and
 // they're in its group (any member can edit or cancel).
@@ -78,28 +78,24 @@ export async function updatePlanFor(
   const parsed = parsePlanInput(input);
   if ("error" in parsed) return parsed;
 
-  const originalStart = plan.repeatFreq ? parseOccurrence(plan, occurrence) : null;
-  // Editing from the first date "and following" is the same as "all".
-  const effectiveScope: EditScope =
-    !plan.repeatFreq || !originalStart || (scope === "following" && originalStart.getTime() === plan.start.getTime())
-      ? "all"
-      : scope;
+  const target = resolvePlanScope(plan, scope, occurrence);
+  if ("error" in target) return target;
 
-  if (effectiveScope === "this") {
+  if (target.scope === "this") {
     if (repeatChanged(parsed.fields, plan)) {
       return { error: "To change how it repeats, choose “This and following events” or “All events”." };
     }
-    await saveOneDateEdit(plan, originalStart!, parsed.fields);
+    await saveOneDateEdit(plan, target.originalStart, parsed.fields);
     await syncPlanForEveryone(plan.id);
     return { shareCode: plan.shareCode };
   }
 
-  if (effectiveScope === "following") {
-    const shareCode = await splitPlan(plan, originalStart!, parsed.fields);
+  if (target.scope === "following") {
+    const shareCode = await splitPlan(plan, target.originalStart, parsed.fields);
     return { shareCode };
   }
 
-  const problem = await editAllDates(plan, input, parsed.fields, originalStart);
+  const problem = await editAllDates(plan, input, parsed.fields, target.originalStart);
   if (problem) return problem;
   await syncPlanForEveryone(plan.id);
   return { shareCode: plan.shareCode };

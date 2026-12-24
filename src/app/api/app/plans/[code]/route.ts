@@ -1,6 +1,6 @@
 import { dateFromValue, jsonBody, jsonError, planSummary, repeatFromBody, withAppUser } from "@/lib/app-api";
 import { prisma } from "@/lib/db";
-import { updatePlanFor, type EditScope } from "@/lib/plan-edits";
+import { updatePlanFor } from "@/lib/plan-edits";
 
 // GET ?at=<ISO>: a plan, for when someone taps its bubble or taps it on the
 // calendar. For repeating plans `at` picks the date (see planSummary).
@@ -29,8 +29,12 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/app/plans/
 
     const plan = await prisma.plan.findUnique({ where: { shareCode: code } });
     if (!plan) return jsonError("This plan doesn't exist anymore.", 404);
-    const scope: EditScope = body.scope === "this" || body.scope === "following" ? body.scope : "all";
+    const scope = body.scope === undefined ? "all" : body.scope;
+    if (scope !== "all" && scope !== "this" && scope !== "following") {
+      return jsonError("Choose which dates to change.", 400);
+    }
     const occurrence = dateFromValue(body.occurrence);
+    if (body.occurrence != null && !occurrence) return jsonError("Invalid date.", 400);
 
     const result = await updatePlanFor(user.id, plan.id, {
       title: String(body.title ?? ""),
