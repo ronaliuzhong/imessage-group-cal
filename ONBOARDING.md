@@ -49,8 +49,10 @@ the project owner first.
 ### 1. Accounts (the project owner does these for you)
 
 - Add you as a collaborator on the GitHub repo.
-- Add your Gmail address as a **test user** in the Google Cloud console. The
-  Google app is in Testing mode, so only listed people can sign in.
+- **No longer needed:** adding your Gmail address as a **test user** in the
+  Google Cloud console. This was the old process, when the Google app was in
+  Testing mode and only listed people could sign in. It's in production now,
+  so you can sign in with any Google account.
 - Create a **database for you** in Neon and send you its two connection
   strings (pooled and direct). Everyone gets their own development database,
   so nobody's testing clashes with anyone else's.
@@ -184,8 +186,9 @@ open GroupCal.xcodeproj
   Developer Mode (Settings → Privacy & Security; it appears after Xcode first
   tries to install), and run the `GroupCal` scheme on it. On the phone, trust
   your account in Settings → General → VPN & Device Management. Phone builds
-  talk to the live site, not your Mac, so sign in with a Google account
-  that's on the Google Cloud test user list.
+  talk to the live site, not your Mac, so sign in there with any
+  Google account. (The old process required one on the Google Cloud test user
+  list. That's no longer true now that the Google app is in production.)
 - **The simulator** talks to your own `npm run dev` and your own database,
   so start the dev server first.
 - **Sign-in:** the app opens `/app-auth` in a secure browser window, you

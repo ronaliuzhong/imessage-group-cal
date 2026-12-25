@@ -1,5 +1,6 @@
 "use client";
 
+import { atMinute, useCalendarSelection } from "@/components/use-calendar-selection";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -38,22 +39,6 @@ type Hover =
 // screen instead (with a button to propose that time).
 type Tapped = { segment: Segment; start: Date; weekOffset: number };
 
-// A press on a day column that may turn into a drag. `range` (minutes into
-// that day) is set once it does.
-type Press = {
-  day: number;
-  downY: number;
-  downMinute: number;
-  touch: boolean;
-  timer?: number;
-  range: { start: number; end: number } | null;
-};
-
-const SNAP_MINUTES = 30;
-const DRAG_SNAP_MINUTES = 15;
-const LONG_PRESS_MS = 450; // phones: hold this long to start a drag
-const MOVE_PX = 8; // moving less than this still counts as a click/tap
-const DAY_MINUTES = 24 * 60;
 // Phone-sized: narrow hour labels. From the `sm` breakpoint up: roomier.
 const COLUMNS = "grid-cols-[2.25rem_repeat(7,minmax(0,1fr))] sm:grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
 // Fits a phone screen, capped at the desktop height.
@@ -85,27 +70,6 @@ function minutesIntoDay(date: Date) {
   return date.getHours() * 60 + date.getMinutes() + date.getSeconds() / 60;
 }
 
-// A time on the given day, `minutes` after its midnight.
-function atMinute(day: Date, minutes: number) {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, minutes);
-}
-
-// The range a press covers with the pointer at `minute`, snapped to 15 minutes.
-function rangeFor(press: Press, minute: number) {
-  const snap = (m: number, round: (x: number) => number) => round(m / DRAG_SNAP_MINUTES) * DRAG_SNAP_MINUTES;
-  const latestStart = DAY_MINUTES - DRAG_SNAP_MINUTES;
-  if (press.touch) {
-    // Phones: holding drops a 1-hour block, then dragging moves its end.
-    const start = Math.min(snap(press.downMinute, Math.floor), latestStart);
-    const end = snap(start + 60 + minute - press.downMinute, Math.round);
-    return { start, end: Math.min(Math.max(end, start + DRAG_SNAP_MINUTES), DAY_MINUTES) };
-  }
-  // Mouse: from where the button went down to where the pointer is now.
-  const start = Math.min(snap(Math.min(press.downMinute, minute), Math.floor), latestStart);
-  const end = snap(Math.max(press.downMinute, minute), Math.ceil);
-  return { start, end: Math.min(Math.max(end, start + DRAG_SNAP_MINUTES), DAY_MINUTES) };
-}
-
 // "Thu, Oct 1 · 7:00–9:30 PM" (or with both dates if it spans days).
 function formatRange(start: Date, end: Date) {
   const sameDay = start.toDateString() === end.toDateString() || minutesIntoDay(end) === 0;
@@ -128,45 +92,9 @@ function CalendarGrid({
   const scrollRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<Hover | null>(null);
   const [tapped, setTapped] = useState<Tapped | null>(null);
-  // Whether the latest press was a finger (vs. a mouse), read when the click lands.
-  const touchRef = useRef(false);
-  // The press in progress; `drag` mirrors its range so it gets drawn.
-  const pressRef = useRef<Press | null>(null);
-  const [drag, setDrag] = useState<{ day: number; start: number; end: number } | null>(null);
-  // A finished drag also fires a click; this swallows it.
-  const suppressClickRef = useRef(false);
-
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: INITIAL_SCROLL_HOUR * HOUR_PX });
   }, []);
-
-  // While dragging with a finger, stop the calendar scrolling underneath it.
-  // React only attaches "passive" touch listeners, which can't do this.
-  useEffect(() => {
-    const box = scrollRef.current;
-    const holdStill = (e: TouchEvent) => {
-      if (pressRef.current?.range) e.preventDefault();
-    };
-    box?.addEventListener("touchmove", holdStill, { passive: false });
-    return () => box?.removeEventListener("touchmove", holdStill);
-  }, []);
-
-  function updateDrag(press: Press, range: { start: number; end: number }) {
-    press.range = range;
-    setDrag({ day: press.day, ...range });
-  }
-
-  function cancelPress() {
-    clearTimeout(pressRef.current?.timer);
-    pressRef.current = null;
-    setDrag(null);
-  }
-
-  // Minutes after midnight at the pointer, within the column it's pressing on.
-  function minuteAt(e: React.PointerEvent<HTMLElement>) {
-    const offsetPx = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    return Math.min(Math.max(offsetPx / MINUTE_PX, 0), DAY_MINUTES);
-  }
 
   // Sunday through Saturday of the current week (plus 7 days per week of
   // offset), in local time. getDay() is 0 on Sunday, so subtracting it lands on
@@ -186,6 +114,21 @@ function CalendarGrid({
     days[0].getTime(),
     days[7].getTime(),
   );
+
+  const { drag, columnHandlers } = useCalendarSelection({
+    scrollRef, minutePx: MINUTE_PX, onPickRange, onPickTime,
+    onDragStart() {
+      setHover(null);
+      setTapped(null);
+    },
+    onTap(exact, snapped) {
+      const time = exact.getTime();
+      const segment = segments.find((s) => s.start <= time && s.end > time);
+      if (!segment) return false;
+      setTapped({ segment, start: snapped, weekOffset });
+      return true;
+    },
+  });
 
   const nameOf = (id: string) =>
     id === viewerId ? "You" : (members.find((m) => m.id === id)?.name ?? "Someone");
@@ -256,67 +199,7 @@ function CalendarGrid({
                 key={dayStart.getTime()}
                 className={`relative border-l border-line ${onPickTime ? "cursor-pointer" : ""}`}
                 style={{ height: 24 * HOUR_PX }}
-                onPointerDown={(e) => {
-                  touchRef.current = e.pointerType !== "mouse";
-                  suppressClickRef.current = false;
-                  if (!onPickRange || (e.pointerType === "mouse" && e.button !== 0)) return;
-                  const press: Press = {
-                    day: i,
-                    downY: e.clientY,
-                    downMinute: minuteAt(e),
-                    touch: touchRef.current,
-                    range: null,
-                  };
-                  if (press.touch) {
-                    // Only a press held still starts a drag; a quick swipe scrolls.
-                    press.timer = window.setTimeout(() => {
-                      setTapped(null);
-                      updateDrag(press, rangeFor(press, press.downMinute));
-                    }, LONG_PRESS_MS);
-                  } else {
-                    // Keep getting moves even if the mouse leaves this column.
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }
-                  pressRef.current = press;
-                }}
-                onPointerMove={(e) => {
-                  const press = pressRef.current;
-                  if (!press) return;
-                  if (!press.range) {
-                    if (Math.abs(e.clientY - press.downY) < MOVE_PX) return;
-                    // A finger moving before the hold finishes is scrolling.
-                    if (press.touch) return cancelPress();
-                    setHover(null);
-                  }
-                  updateDrag(press, rangeFor(press, minuteAt(e)));
-                }}
-                onPointerUp={() => {
-                  const press = pressRef.current;
-                  cancelPress();
-                  if (!press?.range || !onPickRange) return;
-                  suppressClickRef.current = true;
-                  onPickRange(atMinute(dayStart, press.range.start), atMinute(dayStart, press.range.end));
-                }}
-                onPointerCancel={cancelPress}
-                // Phones: holding a finger down would otherwise open a menu.
-                onContextMenu={(e) => onPickRange && touchRef.current && e.preventDefault()}
-                onClick={(e) => {
-                  if (suppressClickRef.current) {
-                    suppressClickRef.current = false;
-                    return;
-                  }
-                  // Where in the column was clicked → minutes after midnight.
-                  const offsetPx = e.clientY - e.currentTarget.getBoundingClientRect().top;
-                  const exact = offsetPx / MINUTE_PX;
-                  const snapped = Math.floor(exact / SNAP_MINUTES) * SNAP_MINUTES;
-                  const at = (minutes: number) => atMinute(dayStart, minutes);
-                  if (touchRef.current) {
-                    const tappedAt = at(exact).getTime();
-                    const segment = segments.find((s) => s.start <= tappedAt && s.end > tappedAt);
-                    if (segment) return setTapped({ segment, start: at(snapped), weekOffset });
-                  }
-                  onPickTime?.(at(snapped));
-                }}
+                {...columnHandlers(i, dayStart)}
               >
                 {/* Faint line at each hour. */}
                 {Array.from({ length: 24 }, (_, hour) => (

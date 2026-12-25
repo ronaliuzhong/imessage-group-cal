@@ -1,6 +1,6 @@
 import { appUserFrom } from "@/lib/app-auth";
 import { viewerGroupColor, viewerPlanColor, type GroupColor } from "@/lib/colors";
-import { prisma } from "@/lib/db";
+import { getPlanByShareCode, planViewer } from "@/lib/plans";
 import type { RepeatInput } from "@/lib/plan-input";
 import { occurrenceToShow, responseFor, responsesFor, ruleOf } from "@/lib/plan-occurrences";
 import { repeatLabel } from "@/lib/recurrence";
@@ -34,17 +34,7 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
 // (its original start) if that's a real date, else the next one coming up,
 // with that date's details, answers and the viewer's answer for it.
 export async function planSummary(shareCode: string, viewerId: string, at?: Date | null) {
-  const user = { select: { id: true, name: true, email: true } };
-  const plan = await prisma.plan.findUnique({
-    where: { shareCode },
-    include: {
-      group: { select: { id: true, name: true, color: true, members: { select: { userId: true, color: true } } } },
-      exceptions: true,
-      colors: { where: { userId: viewerId }, select: { color: true } },
-      rsvps: { include: { user } },
-      occurrenceRsvps: { include: { user } },
-    },
-  });
+  const plan = await getPlanByShareCode(shareCode);
   if (!plan) return null;
 
   const shown = occurrenceToShow(plan, plan.exceptions, at ?? null);
@@ -56,7 +46,7 @@ export async function planSummary(shareCode: string, viewerId: string, at?: Date
   });
   const repeats = plan.repeatFreq !== null;
   const originalStart = shown.originalStart.toISOString();
-  const membership = plan.group.members.find((m) => m.userId === viewerId);
+  const { membership, ownPlanColor } = await planViewer(plan, viewerId);
   const shade = (c: GroupColor) => ({ id: c.id, name: c.name, hex: c.hex, text: c.text });
   return {
     id: plan.id,
@@ -68,12 +58,12 @@ export async function planSummary(shareCode: string, viewerId: string, at?: Date
     notes: shown.notes,
     groupId: plan.group.id,
     groupName: plan.group.name,
-    inGroup: membership !== undefined,
+    inGroup: Boolean(membership),
     // The viewer's color for this plan (their own pick, else their group
     // color), the group color to go back to, and whether they picked one.
-    color: shade(viewerPlanColor(plan.group, membership, plan.colors[0])),
+    color: shade(viewerPlanColor(plan.group, membership, ownPlanColor)),
     groupColor: shade(viewerGroupColor(plan.group, membership)),
-    hasOwnColor: plan.colors.length > 0,
+    hasOwnColor: Boolean(ownPlanColor),
     repeats,
     cancelled: plan.cancelledAt !== null,
     going: going.map(person),

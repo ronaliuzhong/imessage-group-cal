@@ -1,9 +1,9 @@
+import { canRsvp } from "@/lib/plan-permissions";
 import { randomBytes } from "node:crypto";
 import type { Plan } from "@/generated/prisma/client";
-import { syncPlanForUser } from "@/lib/calendar-sync";
+import { deleteDetachedEvents, syncPlanForUser } from "@/lib/calendar-sync";
 import { normalizeColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
-import { deleteEvent } from "@/lib/google";
 import { parsePlanInput, type PlanInput } from "@/lib/plan-input";
 import { resolvePlanScope } from "@/lib/plan-scope";
 
@@ -50,29 +50,34 @@ export async function setRsvpFor(
   response: "GOING" | "NOT_GOING",
   occurrence?: string | null,
 ) {
-  const plan = await prisma.plan.findUnique({ where: { id: planId }, include: { exceptions: true } });
-  if (!plan || plan.cancelledAt) return false;
+  const dropped = await prisma.$transaction(async (tx) => {
+    const plan = await tx.plan.findUnique({ where: { id: planId }, include: { exceptions: true } });
+    if (!plan || !canRsvp(plan, userId)) return null;
 
-  const target = resolvePlanScope(plan, occurrence == null ? "all" : "this", occurrence);
-  if ("error" in target) return false;
-  const { originalStart } = target;
-  if (originalStart) {
-    await prisma.occurrenceRsvp.upsert({
-      where: { planId_userId_originalStart: { planId, userId, originalStart } },
-      create: { planId, userId, originalStart, response },
-      update: { response },
-    });
-  } else {
-    // "All of them" replaces any per-date answers, like Google Calendar.
-    const dateRsvps = await prisma.occurrenceRsvp.findMany({ where: { planId, userId } });
-    for (const r of dateRsvps) if (r.googleEventId) await deleteEvent(userId, r.googleEventId);
-    await prisma.occurrenceRsvp.deleteMany({ where: { planId, userId } });
-    await prisma.rsvp.upsert({
-      where: { planId_userId: { planId, userId } },
-      create: { planId, userId, response },
-      update: { response },
-    });
-  }
+    const target = resolvePlanScope(plan, occurrence == null ? "all" : "this", occurrence);
+    if ("error" in target) return null;
+    const { originalStart } = target;
+    if (originalStart) {
+      await tx.occurrenceRsvp.upsert({
+        where: { planId_userId_originalStart: { planId, userId, originalStart } },
+        create: { planId, userId, originalStart, response },
+        update: { response },
+      });
+      return [];
+    } else {
+      // "All of them" replaces any per-date answers, like Google Calendar.
+      const dateRsvps = await tx.occurrenceRsvp.findMany({ where: { planId, userId } });
+      await tx.occurrenceRsvp.deleteMany({ where: { planId, userId } });
+      await tx.rsvp.upsert({
+        where: { planId_userId: { planId, userId } },
+        create: { planId, userId, response },
+        update: { response },
+      });
+      return dateRsvps;
+    }
+  });
+  if (!dropped) return false;
+  await deleteDetachedEvents(dropped);
   await syncPlanForUser(planId, userId);
   return true;
 }

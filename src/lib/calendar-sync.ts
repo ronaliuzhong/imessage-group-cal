@@ -7,9 +7,10 @@
 //   single dates are applied to those dates.
 // - Going to only some dates: a separate one-off event for each of those.
 //
-// Every Google call here is best-effort (see src/lib/google.ts): a failure is
-// logged and the rest carries on; the next sync tries again.
+// Sync is best-effort. Existing RSVP rows retain event IDs after failed
+// writes. Once a row is removed, cleanup has no durable retry record.
 
+import { saveCalendarEvent } from "@/lib/calendar-events";
 import { viewerPlanColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
 import {
@@ -24,6 +25,8 @@ import { planDescription } from "@/lib/plan-links";
 import { findOccurrence, ruleOf, type ResolvedOccurrence } from "@/lib/plan-occurrences";
 import { rrule } from "@/lib/recurrence";
 import { siteOrigin } from "@/lib/site";
+
+const writer = { insertEvent, replaceEvent };
 
 async function loadPlan(planId: string) {
   return prisma.plan.findUnique({
@@ -92,14 +95,8 @@ export async function syncPlanForUser(planId: string, userId: string): Promise<v
     url: `${await siteOrigin()}/p/${plan.shareCode}`,
   };
 
-  // A cancelled plan: nothing of it should be on their calendar.
-  if (plan.cancelledAt) {
-    if (rsvp?.googleEventId) await deleteEvent(userId, rsvp.googleEventId);
-    for (const r of dateRsvps) if (r.googleEventId) await deleteEvent(userId, r.googleEventId);
-    await prisma.rsvp.updateMany({ where: { planId, userId }, data: { googleEventId: null } });
-    await prisma.occurrenceRsvp.updateMany({ where: { planId, userId }, data: { googleEventId: null } });
-    return;
-  }
+  const setSeriesEvent = (googleEventId: string | null) =>
+    prisma.rsvp.update({ where: { planId_userId: { planId, userId } }, data: { googleEventId } });
 
   const setDateEvent = (originalStart: Date, googleEventId: string | null) =>
     prisma.occurrenceRsvp.update({
@@ -107,63 +104,54 @@ export async function syncPlanForUser(planId: string, userId: string): Promise<v
       data: { googleEventId },
     });
 
-  if (rsvp?.response === "GOING") {
-    // --- Going to the whole plan: one (repeating) event. ---
-    let seriesId = rsvp.googleEventId;
-    // Refresh it with the latest details; if it's gone, add it again.
-    if (!seriesId || !(await replaceEvent(userId, seriesId, seriesBody(ctx)))) {
-      seriesId = await insertEvent(userId, seriesBody(ctx));
-      await prisma.rsvp.update({ where: { planId_userId: { planId, userId } }, data: { googleEventId: seriesId } });
+  async function removeDateEvent(row: { originalStart: Date; googleEventId: string | null }) {
+    if (row.googleEventId && await deleteEvent(userId, row.googleEventId)) {
+      await setDateEvent(row.originalStart, null);
     }
-    if (!seriesId) return; // couldn't reach their calendar; try again next time
-    if (!plan.repeatFreq) return; // one-time plan: nothing more to do
+  }
 
-    // One-off edits and cancellations of single dates.
-    for (const exception of plan.exceptions) {
-      const instanceId = await findInstanceId(userId, seriesId, exception.originalStart);
-      if (!instanceId) continue;
-      if (exception.cancelled) {
-        await deleteEvent(userId, instanceId);
+  if (plan.cancelledAt || rsvp?.response !== "GOING") {
+    if (rsvp?.googleEventId && await deleteEvent(userId, rsvp.googleEventId)) {
+      await setSeriesEvent(null);
+    }
+    for (const row of dateRsvps) {
+      if (!plan.cancelledAt && row.response === "GOING") {
+        await syncDateEvent(ctx, userId, row, setDateEvent);
       } else {
-        const occurrence = findOccurrence(plan, plan.exceptions, exception.originalStart);
-        if (occurrence) await patchEvent(userId, instanceId, occurrenceBody(ctx, occurrence));
-      }
-    }
-
-    // Their answers for single dates.
-    for (const dateRsvp of dateRsvps) {
-      const instanceId = await findInstanceId(userId, seriesId, dateRsvp.originalStart);
-      if (dateRsvp.response === "NOT_GOING") {
-        if (instanceId) await deleteEvent(userId, instanceId);
-        if (dateRsvp.googleEventId) {
-          await deleteEvent(userId, dateRsvp.googleEventId);
-          await setDateEvent(dateRsvp.originalStart, null);
-        }
-      } else if (instanceId && dateRsvp.googleEventId) {
-        // Covered by the series again: the separate event would be a duplicate.
-        await deleteEvent(userId, dateRsvp.googleEventId);
-        await setDateEvent(dateRsvp.originalStart, null);
-      } else if (!instanceId) {
-        // Going, but that date was deleted from the series earlier (they'd
-        // said they couldn't make it): give them a separate event instead.
-        await syncDateEvent(ctx, userId, dateRsvp, setDateEvent);
+        await removeDateEvent(row);
       }
     }
     return;
   }
 
-  // --- Not going to the whole plan: remove the series event, if any. ---
-  if (rsvp?.googleEventId) {
-    await deleteEvent(userId, rsvp.googleEventId);
-    await prisma.rsvp.update({ where: { planId_userId: { planId, userId } }, data: { googleEventId: null } });
+  const seriesId = await saveCalendarEvent(writer, userId, rsvp.googleEventId, seriesBody(ctx), setSeriesEvent);
+  if (!seriesId || !plan.repeatFreq) return;
+
+  // One-off edits and cancellations of single dates.
+  for (const exception of plan.exceptions) {
+    const instanceId = await findInstanceId(userId, seriesId, exception.originalStart);
+    if (!instanceId) continue;
+    if (exception.cancelled) {
+      await deleteEvent(userId, instanceId);
+    } else {
+      const occurrence = findOccurrence(plan, plan.exceptions, exception.originalStart);
+      if (occurrence) await patchEvent(userId, instanceId, occurrenceBody(ctx, occurrence));
+    }
   }
-  // ...and give them a separate event for each date they're going to.
+
+  // Their answers for single dates.
   for (const dateRsvp of dateRsvps) {
-    if (dateRsvp.response === "GOING") {
+    const instanceId = await findInstanceId(userId, seriesId, dateRsvp.originalStart);
+    if (instanceId === undefined) continue;
+    if (dateRsvp.response === "NOT_GOING") {
+      if (instanceId) await deleteEvent(userId, instanceId);
+      await removeDateEvent(dateRsvp);
+    } else if (instanceId) {
+      // Covered by the series again.
+      await removeDateEvent(dateRsvp);
+    } else {
+      // A previously deleted instance needs its own event.
       await syncDateEvent(ctx, userId, dateRsvp, setDateEvent);
-    } else if (dateRsvp.googleEventId) {
-      await deleteEvent(userId, dateRsvp.googleEventId);
-      await setDateEvent(dateRsvp.originalStart, null);
     }
   }
 }
@@ -178,15 +166,15 @@ async function syncDateEvent(
 ) {
   const occurrence = findOccurrence(ctx.plan, ctx.plan.exceptions, dateRsvp.originalStart);
   if (!occurrence) {
-    if (dateRsvp.googleEventId) {
-      await deleteEvent(userId, dateRsvp.googleEventId);
+    if (dateRsvp.googleEventId && await deleteEvent(userId, dateRsvp.googleEventId)) {
       await setDateEvent(dateRsvp.originalStart, null);
     }
     return;
   }
   const body = occurrenceBody(ctx, occurrence);
-  if (dateRsvp.googleEventId && (await replaceEvent(userId, dateRsvp.googleEventId, body))) return;
-  await setDateEvent(dateRsvp.originalStart, await insertEvent(userId, body));
+  await saveCalendarEvent(writer, userId, dateRsvp.googleEventId, body, (id) =>
+    setDateEvent(dateRsvp.originalStart, id),
+  );
 }
 
 // After a plan changes: sync everyone who has answered it. In parallel, so
@@ -211,4 +199,11 @@ export async function removeUserFromPlan(planId: string, userId: string): Promis
   for (const r of dateRsvps) if (r.googleEventId) await deleteEvent(userId, r.googleEventId);
   await prisma.rsvp.deleteMany({ where: { planId, userId } });
   await prisma.occurrenceRsvp.deleteMany({ where: { planId, userId } });
+}
+
+// Only run after the database commits the changes that detached these events.
+export async function deleteDetachedEvents(rows: { userId: string; googleEventId: string | null }[]) {
+  for (const row of rows) {
+    if (row.googleEventId) await deleteEvent(row.userId, row.googleEventId);
+  }
 }

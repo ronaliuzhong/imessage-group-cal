@@ -1,3 +1,4 @@
+import type { WriteResult } from "@/lib/calendar-events";
 import { cache } from "react";
 import { prisma } from "@/lib/db";
 import { decrypt, encrypt } from "@/lib/crypto";
@@ -277,62 +278,65 @@ export async function insertEvent(userId: string, body: EventBody): Promise<stri
   }
 }
 
-// Replaces an event entirely (PUT), so removed fields really go away. Returns
-// false if the event is gone (they deleted it) or it otherwise failed.
-export async function replaceEvent(userId: string, eventId: string, body: EventBody): Promise<boolean> {
+// Replaces an event entirely (PUT), so removed fields really go away.
+export async function replaceEvent(userId: string, eventId: string, body: EventBody): Promise<WriteResult> {
   return writeEvent(userId, eventId, "PUT", body);
 }
 
 // Changes some fields of an event, e.g. one date of a repeating event.
-export async function patchEvent(userId: string, eventId: string, body: EventBody): Promise<boolean> {
+export async function patchEvent(userId: string, eventId: string, body: EventBody): Promise<WriteResult> {
   return writeEvent(userId, eventId, "PATCH", body);
 }
 
-async function writeEvent(userId: string, eventId: string, method: "PUT" | "PATCH", body: EventBody) {
+async function writeEvent(userId: string, eventId: string, method: "PUT" | "PATCH", body: EventBody): Promise<WriteResult> {
   try {
     const res = await eventRequest(userId, `/${encodeURIComponent(eventId)}`, { method, body: JSON.stringify(body) });
-    if (!res || res.status === 404 || res.status === 410) return false;
+    if (!res) return "failed";
+    if (res.status === 404 || res.status === 410) return "missing";
     if (!res.ok) throw new Error(`events.${method.toLowerCase()} failed: ${res.status}`);
-    return true;
+    return "saved";
   } catch (error) {
     console.error(`Couldn't update event for user ${userId}:`, error);
-    return false;
+    return "failed";
   }
 }
 
 // Deletes an event (or one date of a repeating event). Already gone counts
 // as success.
-export async function deleteEvent(userId: string, eventId: string): Promise<void> {
+export async function deleteEvent(userId: string, eventId: string): Promise<boolean> {
   try {
     const res = await eventRequest(userId, `/${encodeURIComponent(eventId)}`, { method: "DELETE" });
-    if (res && !res.ok && res.status !== 404 && res.status !== 410) {
+    if (!res) return false;
+    if (!res.ok && res.status !== 404 && res.status !== 410) {
       throw new Error(`events.delete failed: ${res.status}`);
     }
+    return true;
   } catch (error) {
     console.error(`Couldn't delete event for user ${userId}:`, error);
+    return false;
   }
 }
 
 // The ID of one date within a repeating event, found by when that date was
 // originally meant to start. Null if there's no such date (e.g. it was
-// already deleted from their calendar).
+// already deleted from their calendar). Undefined if lookup failed.
 export async function findInstanceId(
   userId: string,
   recurringEventId: string,
   originalStart: Date,
-): Promise<string | null> {
+): Promise<string | null | undefined> {
   try {
     const params = new URLSearchParams({ originalStart: originalStart.toISOString() });
     const res = await eventRequest(userId, `/${encodeURIComponent(recurringEventId)}/instances?${params}`, {
       method: "GET",
     });
-    if (!res || !res.ok) return null;
+    if (!res || !res.ok) return undefined;
     const data = (await res.json()) as { items?: { id: string; status?: string }[] };
     const instance = data.items?.find((i) => i.status !== "cancelled");
     return instance?.id ?? null;
   } catch (error) {
     console.error(`Couldn't look up event date for user ${userId}:`, error);
-    return null;
+    return undefined;
   }
 }
 

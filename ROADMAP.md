@@ -96,7 +96,6 @@ whose calendar isn't connected.
 
 ### Phase 1 follow-ups
 
-- Google OAuth verification (see below).
 - Calendar drag: scroll the calendar while dragging near its top or bottom
   edge, and add handles to adjust a picked time range.
 
@@ -106,17 +105,16 @@ Decided 2026-09-26: **skip a separate web test** and go straight to building
 and testing the iMessage extension. It's the real product, and it runs on
 the same engine, so the engine gets tested along the way.
 
-1. **Google verification**, started in the background (below). Not needed
-   to build or to test with friends; needed before a public App Store launch.
+1. **Google access** (done): the Google app is in production, so testers
+   don't need to be added to a list (see below).
 2. **Build Phase 2**, testing in three steps: the iPhone simulator on the
    Mac (its Messages app has pretend chat participants), then your own
    iPhone, then friends through **TestFlight** (Apple's beta testing; up to
    10,000 testers). Needs Xcode (free) and, for your own phone with all
    features and for TestFlight, an Apple Developer account ($99/year).
 
-Google's Testing-mode limits apply to the native apps too: they sign in with
-the same Google project. Until verification, testers go on the test user
-list, or the app is published unverified (warning screen, 100-user cap).
+The native apps sign in with the same Google project as the website, so its
+production status covers them too.
 
 ## Phase 2 plan
 
@@ -132,35 +130,23 @@ list, or the app is published unverified (warning screen, 100-user cap).
    place on RSVP, thread = group via the bubble, and a web fallback link.
 4. **Testing:** simulator → own iPhone → TestFlight.
 
-## Google verification
+## Google access
 
-- **One review covers the web and native apps.** Google verifies the Google
-  Cloud project, not each client. Changing the requested permissions, app
-  name or logo means another review.
-- Our calendar scopes are **sensitive, not restricted**: Google reviews them
-  itself, with no paid outside security audit.
-- **Testing mode** (now): at most 100 test users, each added by hand, and
-  everyone's Google connection expires every 7 days.
-- **Published but not yet verified:** anyone can sign in (no list) and
-  connections stop expiring weekly, but people see an "unverified app"
-  warning, and there's a 100-user cap.
+Status, confirmed 2026-12-25: **In production** (Google Auth Platform →
+Audience).
 
-Steps:
-
-1. Buy a domain and connect it to Vercel (`.vercel.app` can't be verified
-   as ours).
-2. Add a public homepage and a privacy policy page on that domain. The
-   policy must say exactly what Google data is used and why (free/busy
-   only, never event details).
-3. Verify the domain in Google Search Console.
-4. Add the domain to the OAuth client's origins and redirect URIs.
-5. Google Auth Platform → **Branding** (name, logo, homepage, privacy
-   policy, authorized domain) and **Data Access** (each scope with a
-   one-sentence reason).
-6. Record a demo video (unlisted YouTube): the Google consent screen, then
-   each permission in use.
-7. **Audience → Publish app**, then submit in the **Verification Center**.
-   Expect a few days to a few weeks, and follow-up emails.
+- **Anyone with a Google account can connect.** There's no test user list,
+  and connections no longer expire every 7 days. Some work or school accounts
+  may still be blocked by their administrators.
+- **Our permissions are non-sensitive** in Google's console, so they need no
+  demo video or written reasons, and the 100-user cap doesn't apply.
+- **One Google project covers the web and native apps.**
+- **Before adding a Google permission**, check how the console classifies it.
+  A sensitive or restricted one needs Google's review first.
+- **Brand verification** is separate: it covers showing the app name and logo
+  on the sign-in screen, not who can sign in. Check its status in the
+  Verification Center. Changing the name or logo can mean another check.
+- Anyone who connected during Testing mode may need to sign in once more.
 
 ## What this means for Phase 1
 
@@ -177,7 +163,7 @@ A group plan invites everyone up front. A public event says “I'm studying
 from 4–8 PM anyway. Ask if you want to join.” Here, **public** means visible
 only to groups the owner chooses. Everything else stays private by default.
 
-### First release (Option A) — Share with one group
+### First release (Option A)—Share with one group
 
 - Create the event in Coucal. When starting from a group chat, select that
   group automatically. Keep the existing Google Calendar permissions and
@@ -193,7 +179,7 @@ only to groups the owner chooses. Everything else stays private by default.
 it. Store which groups can see it separately from ownership. Limit sharing
 to one group in the first release so nobody has to manage multiple audiences.
 
-### Later (Option B) — Share one event with multiple groups
+### Later (Option B)—Share one event with multiple groups
 
 Let the owner share the same activity with several groups, such as roommates
 and college friends. Keep one event, one set of requests and participants,
@@ -204,7 +190,7 @@ the event applies across all groups.
 
 - Before launch, should a requester be able to suggest closing the event
   after approval? Who makes the final decision?
-- Where should requests and approvals appear — in Coucal, in a group chat
+- Where should requests and approvals appear—in Coucal, in a group chat
   bubble, in a notification, or some combination?
 - Before enabling multiple groups, decide whose names and attendance each
   group can see. Avoid revealing identities across groups by default.

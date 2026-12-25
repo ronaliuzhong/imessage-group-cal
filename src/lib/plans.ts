@@ -1,3 +1,5 @@
+import type { Prisma } from "@/generated/prisma/client";
+import { canEditPlan } from "@/lib/plan-permissions";
 import { cache } from "react";
 import { viewerPlanColor, type GroupColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
@@ -46,7 +48,7 @@ export async function loadCalendarPlans({
       cancelledAt: null,
       start: { lt: timeMax },
       OR: [{ seriesEnd: null }, { seriesEnd: { gt: timeMin } }],
-      group: groupId ? { id: groupId } : { members: { some: { userId: viewerId } } },
+      group: { id: groupId, members: { some: { userId: viewerId } } },
     },
     orderBy: { start: "asc" },
     include: {
@@ -110,3 +112,41 @@ export const getPlanByShareCode = cache((shareCode: string) =>
     },
   }),
 );
+
+// Keep viewer-specific information outside the cached, shared link lookup.
+export async function planViewer(plan: { id: string; groupId: string; cancelledAt: Date | null }, viewerId?: string) {
+  const [membership, ownPlanColor] = viewerId
+    ? await Promise.all([
+        prisma.groupMember.findUnique({
+          where: { groupId_userId: { groupId: plan.groupId, userId: viewerId } },
+          select: { color: true },
+        }),
+        prisma.planColor.findUnique({
+          where: { planId_userId: { planId: plan.id, userId: viewerId } },
+          select: { color: true },
+        }),
+      ])
+    : [null, null];
+  return { membership, ownPlanColor, canEdit: canEditPlan(plan, Boolean(membership)) };
+}
+
+// Recheck membership on every mutation, even if the edit screen was open
+// before the viewer left the group. Load only the viewer's membership.
+export async function editablePlan(
+  where: { id: string } | { shareCode: string },
+  userId: string,
+  db: Prisma.TransactionClient = prisma,
+) {
+  const plan = await db.plan.findUnique({
+    where,
+    include: {
+      exceptions: true,
+      group: { select: { members: { where: { userId }, select: { userId: true } } } },
+    },
+  });
+  if (!plan) return null;
+  const { group, ...editable } = plan;
+  return canEditPlan(plan, group.members.length > 0) ? editable : null;
+}
+
+export type EditablePlan = NonNullable<Awaited<ReturnType<typeof editablePlan>>>;

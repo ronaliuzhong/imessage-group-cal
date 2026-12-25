@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { EditPlanForm } from "@/components/edit-plan-form";
-import { prisma } from "@/lib/db";
 import type { RepeatInput } from "@/lib/plan-input";
 import { occurrenceToShow, ruleOf } from "@/lib/plan-occurrences";
-import { getPlanByShareCode } from "@/lib/plans";
+import { editablePlan } from "@/lib/plans";
 import { countBefore } from "@/lib/recurrence";
 import { requireUser } from "@/lib/session";
 
@@ -14,13 +13,8 @@ export default async function EditPlanPage({ params, searchParams }: PageProps<"
   const user = await requireUser();
   const { code } = await params;
   const { at } = await searchParams;
-  const plan = await getPlanByShareCode(code);
-  if (!plan || plan.cancelledAt) notFound();
-
-  const membership = await prisma.groupMember.findUnique({
-    where: { groupId_userId: { groupId: plan.group.id, userId: user.id } },
-  });
-  if (!membership) notFound();
+  const plan = await editablePlan({ shareCode: code }, user.id);
+  if (!plan) notFound();
 
   const shown = occurrenceToShow(plan, plan.exceptions, typeof at === "string" ? new Date(at) : null);
   const repeating = Boolean(plan.repeatFreq);

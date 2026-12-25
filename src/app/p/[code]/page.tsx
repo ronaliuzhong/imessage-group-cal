@@ -8,7 +8,7 @@ import { LocalTimeRange } from "@/components/local-time";
 import { RsvpButtons } from "@/components/rsvp-buttons";
 import { viewerGroupColor, viewerPlanColor } from "@/lib/colors";
 import { PlanColorButton } from "@/components/group-color-button";
-import { prisma } from "@/lib/db";
+import { canRsvp, canSeeAttendees } from "@/lib/plan-permissions";
 import { getGrantedScopes } from "@/lib/google";
 import { mapsUrl } from "@/lib/plan-links";
 import {
@@ -20,7 +20,7 @@ import {
   upcomingResolved,
   type ResolvedOccurrence,
 } from "@/lib/plan-occurrences";
-import { getPlanByShareCode } from "@/lib/plans";
+import { getPlanByShareCode, planViewer } from "@/lib/plans";
 import { repeatLabel } from "@/lib/recurrence";
 
 type Plan = NonNullable<Awaited<ReturnType<typeof getPlanByShareCode>>>;
@@ -62,21 +62,14 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
   }
 
   const viewerId = session?.user?.id;
-  const isMember =
-    viewerId &&
-    (await prisma.groupMember.findUnique({
-      where: { groupId_userId: { groupId: plan.group.id, userId: viewerId } },
-    }));
+  const { membership, ownPlanColor, canEdit } = await planViewer(plan, viewerId);
   const repeats = repeatLabel(ruleOf(plan));
   const shown = occurrenceToShow(plan, plan.exceptions, typeof at === "string" ? new Date(at) : null);
   const isPast = shown.end < new Date();
   // Members see their own color for the group; everyone else the starting
   // one. A color picked for just this plan wins over both.
-  const ownPlanColor = viewerId
-    ? await prisma.planColor.findUnique({ where: { planId_userId: { planId: plan.id, userId: viewerId } } })
-    : null;
-  const groupColorForViewer = viewerGroupColor(plan.group, isMember || null);
-  const color = viewerPlanColor(plan.group, isMember || null, ownPlanColor);
+  const groupColorForViewer = viewerGroupColor(plan.group, membership);
+  const color = viewerPlanColor(plan.group, membership, ownPlanColor);
   const atParam = repeats ? `?at=${encodeURIComponent(shown.originalStart.toISOString())}` : "";
   const continuedAs = plan.continuedAs[0];
 
@@ -85,10 +78,10 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
       {/* Back to the group for members; otherwise to the home page (which
           shows the sign-in screen for signed-out visitors). */}
       <Link
-        href={isMember ? `/groups/${plan.group.id}` : "/"}
+        href={membership ? `/groups/${plan.group.id}` : "/"}
         className="-mb-2 self-start text-sm text-secondary hover:text-ink"
       >
-        ← {isMember ? plan.group.name : "Coucal"}
+        ← {membership ? plan.group.name : "Coucal"}
       </Link>
       <div className="flex items-center justify-between gap-4">
         <p className="flex items-center gap-2 text-sm uppercase tracking-wide text-secondary">
@@ -100,7 +93,7 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
           )}
           {plan.group.name}
         </p>
-        {isMember && !plan.cancelledAt && (
+        {canEdit && (
           <Link
             href={`/p/${code}/edit${atParam}`}
             className="text-sm text-secondary underline hover:text-ink"
@@ -198,7 +191,7 @@ async function PlanActions({
     <>
       <section className="flex flex-col gap-3 border-t border-line pt-4">
         <h2 className="font-medium">Are you going?</h2>
-        {viewerId ? (
+        {canRsvp(plan, viewerId) ? (
           <>
             <RsvpButtons
               planId={plan.id}
@@ -218,7 +211,7 @@ async function PlanActions({
 
         {/* Names only for signed-in viewers, so a forwarded link doesn't
             show strangers who's in the group. */}
-        {viewerId ? (
+        {canSeeAttendees(viewerId) ? (
           <div className="flex flex-col gap-1 text-sm">
             <p className="text-positive">
               Going{repeating && " this time"} ({going.length}): {going.map((r) => nameOf(r.user)).join(", ") || "nobody yet"}
