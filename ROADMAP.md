@@ -4,6 +4,58 @@ Coucal lets a group of friends see when they're all free, using everyone's
 Google Calendar (free/busy only, never event details), and propose plans in
 that free time.
 
+## v1.0 checklist before external TestFlight
+
+Based on the [family test report](docs/family-regression-2026-12-25.md).
+Aim to give friends the same core experience planned for the App Store.
+The estimates below describe implementation effort. Test the release build
+on physical phones before checking off the corresponding behavior.
+
+### Resolve or verify first
+
+- [ ] Restore vertical scrolling in day and week views, including full screen.
+  Verify a swipe reaches all 24 hours, a tap picks a time and holding then
+  dragging still selects a range.
+- [ ] Compare cold and repeat launches on a faster and slower phone without
+  Xcode attached. Investigate any blank or stuck extension separately from
+  slow calendar loading.
+- [ ] Confirm web cancellation, undo, restored RSVPs and eventual removal
+  from both participants' Google calendars after a final cancellation.
+
+### Small changes to include in the beta
+
+- [ ] Explain how to find Coucal in an existing Messages conversation before
+  opening Messages. Include the + button and More.
+- [ ] Replace “Roommates” with “Group Chat Name”.
+- [ ] Keep Cancel visible while proposing or editing, including with the keyboard open.
+- [ ] Explain what the group can see before joining, including that deleting
+  the app does not stop sharing. Explain upcoming RSVP removal before leaving.
+- [ ] Increase weekly availability contrast and make exact counts easier to read.
+- [ ] Add a direct shortcut to Groups above the website calendar.
+- [ ] Offer a share button and copy-link fallback after creating a plan online.
+- [ ] Prepare an App Store button on invite and plan pages. Keep the web
+  option available and hide the store button until the listing is live.
+
+### Larger changes to target before inviting friends
+
+- [ ] Preserve the selected day through day/week switches. Test a round trip
+  outside the current week and keep Today as the explicit reset.
+- [ ] Make time and location changes clear in updated plan bubbles. Verify
+  what recipients see in Messages before adding a second alert.
+- [ ] Let members cancel plans and undo from iMessage. Reuse the server's
+  permission and recurrence rules. Test single, following and all dates.
+- [ ] Let members leave from iMessage with confirmation. Clear the local
+  chat association and verify reopening the chat does not silently rejoin.
+
+### Follow-up work
+
+- [ ] Check first-time invitation behavior on a phone without Coucal once
+  the App Store listing is reachable.
+- [ ] Explore quieter group RSVPs while retaining one-to-one confirmations.
+- [ ] Let people select several dates when responding to a recurring plan.
+- [ ] Evaluate frequently used group shortcuts, swipe dismissal, the bird
+  icon, Outlook demand and whether email notifications are useful.
+
 ## The group chat is the social graph
 
 iMessage group chats already are the social graph Coucal needs.
@@ -194,3 +246,18 @@ the event applies across all groups.
   bubble, in a notification, or some combination?
 - Before enabling multiple groups, decide whose names and attendance each
   group can see. Avoid revealing identities across groups by default.
+
+## Future feature alongside public events—Pause availability sharing
+
+Defer this until after v1. Let someone pause and resume free/busy sharing
+for a particular group without leaving it or losing RSVPs. For example,
+someone could pause sharing with classmates while still sharing with family.
+
+- Show “Not sharing” in the affected group. Exclude paused members from
+  availability counts and suggestions so missing data never implies free time.
+- Enforce the pause on the server for both the website and iMessage. Do not
+  fetch or return that person's private busy blocks for the paused group.
+- Keep attendance and explicitly shared activities separate from automatic
+  free/busy sharing. Explain what stays visible before the person confirms.
+- Decide whether to offer timed pauses alongside manual resume. Test two
+  groups with different settings and verify that resuming restores visibility.
