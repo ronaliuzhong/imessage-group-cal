@@ -9,6 +9,9 @@ import { setRsvpFor } from "./plan-writes";
 import { editablePlan, loadCalendarPlans, planViewer } from "./plans";
 import { POST as cancel } from "@/app/api/app/plans/cancel/route";
 import { POST as undo } from "@/app/api/app/plans/undo-cancel/route";
+import { DELETE as leave } from "@/app/api/app/groups/[id]/membership/route";
+import { leaveGroupFor } from "./group-membership";
+import { joinGroupFor } from "./groups";
 import { prisma } from "./db";
 
 vi.mock("./app-auth", () => ({
@@ -147,5 +150,101 @@ describe.skipIf(!process.env.COUCAL_TEST_DATABASE_URL)("plan workflows on Postgr
     expect(await prisma.plan.findUnique({ where: { id } })).toMatchObject({ repeatCount: 3, repeatUntil: null });
     expect(syncPlanForEveryone).not.toHaveBeenCalled();
     expect(deleteDetachedEvents).not.toHaveBeenCalled();
+  });
+});
+
+describe.skipIf(!process.env.COUCAL_TEST_DATABASE_URL)("group departures on PostgreSQL", () => {
+  const owner = randomUUID();
+  const member = randomUUID();
+  const guest = randomUUID();
+  const start = new Date("2035-01-01T10:00:00Z");
+  const second = new Date("2035-01-02T10:00:00Z");
+  const groups: string[] = [];
+
+  beforeAll(async () => {
+    await prisma.user.createMany({
+      data: [owner, member, guest].map((id) => ({ id, name: id === owner ? "Sam" : "Jo", email: id + "@example.test" })),
+    });
+  });
+
+  afterAll(async () => {
+    await prisma.group.deleteMany({ where: { id: { in: groups } } });
+    await prisma.user.deleteMany({ where: { id: { in: [owner, member, guest] } } });
+    await prisma.$disconnect();
+  });
+
+  async function setup() {
+    const id = randomUUID();
+    groups.push(id);
+    await prisma.group.create({
+      data: {
+        id, inviteCode: id, autoNamed: true, name: "Sam & Jo",
+        members: { create: [{ userId: owner }, { userId: member }] },
+        plans: { create: {
+          id, title: "Lunch", shareCode: id, start, end: new Date(+start + 3600000),
+          repeatFreq: "DAILY", repeatCount: 3,
+        } },
+      },
+    });
+    return id;
+  }
+
+  function remove(groupId: string, userId: string) {
+    const request = new Request("http://localhost", { method: "DELETE", headers: { "x-test-user": userId } });
+    return leave(request, { params: Promise.resolve({ id: groupId }) });
+  }
+
+  it("removes only the member's upcoming answers and never restores them on rejoin", async () => {
+    const id = await setup();
+    const past = await prisma.plan.create({
+      data: { groupId: id, title: "Past", shareCode: randomUUID(), start: new Date(0), end: new Date(1), seriesEnd: new Date(1) },
+    });
+    await prisma.rsvp.createMany({ data: [
+      { userId: member, planId: id, response: "GOING", googleEventId: "series" },
+      { userId: guest, planId: id, response: "GOING", googleEventId: "guest" },
+      { userId: member, planId: past.id, response: "GOING", googleEventId: "past" },
+    ] });
+    await prisma.occurrenceRsvp.create({
+      data: { userId: member, planId: id, originalStart: second, response: "GOING", googleEventId: "date" },
+    });
+    expect((await remove(id, "")).status).toBe(401);
+    expect((await remove(id, guest)).status).toBe(200);
+    expect((await remove(id, member)).status).toBe(200);
+    expect(deleteDetachedEvents).toHaveBeenLastCalledWith([
+      { userId: member, googleEventId: "series" }, { userId: member, googleEventId: "date" },
+    ]);
+    expect((await remove(id, member)).status).toBe(200);
+    expect(await editablePlan({ id }, member)).toBeNull();
+    expect(await prisma.group.findUnique({ where: { id } })).toMatchObject({ name: "Sam's chat" });
+    expect(await prisma.rsvp.count({ where: { planId: past.id, userId: member } })).toBe(1);
+    expect(await prisma.rsvp.count({ where: { planId: id, userId: guest } })).toBe(1);
+    await joinGroupFor(member, id);
+    expect(await prisma.rsvp.count({ where: { planId: id, userId: member } })).toBe(0);
+    expect(await prisma.occurrenceRsvp.count({ where: { planId: id } })).toBe(0);
+  });
+
+  it("does not resurrect departed members' answers through a later cancellation undo", async () => {
+    const id = await setup();
+    await prisma.occurrenceRsvp.createMany({
+      data: [member, guest].map((userId) => ({ userId, planId: id, originalStart: second, response: "GOING" as const })),
+    });
+    const result = await cancelPlanFor(owner, id, "following", second.toISOString());
+    if ("error" in result) throw new Error(result.error);
+    // The remaining portion has ended by the time the member leaves.
+    await prisma.plan.update({ where: { id }, data: { seriesEnd: new Date(1) } });
+    await prisma.rsvp.create({ data: { planId: id, userId: member, response: "GOING" } });
+    await leaveGroupFor(member, id);
+    expect(await prisma.rsvp.count({ where: { planId: id, userId: member } })).toBe(0);
+    expect(await undoCancelFor(owner, result.undoId)).toEqual({ ok: true });
+    expect(await prisma.occurrenceRsvp.findMany({ where: { planId: id }, select: { userId: true } })).toEqual([{ userId: guest }]);
+  });
+
+  it("serializes the final departures and cleans up guest calendar events", async () => {
+    const id = await setup();
+    await prisma.rsvp.create({ data: { planId: id, userId: guest, response: "GOING", googleEventId: "guest-event" } });
+    await Promise.all([leaveGroupFor(member, id), leaveGroupFor(owner, id)]);
+    expect(await prisma.group.findUnique({ where: { id } })).toBeNull();
+    expect(deleteDetachedEvents).toHaveBeenCalledWith([{ userId: guest, googleEventId: "guest-event" }]);
+    expect(await joinGroupFor(member, id)).toBeNull();
   });
 });

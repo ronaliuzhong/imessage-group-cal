@@ -66,6 +66,8 @@ final class ChatModel {
 
     private let api = APIClient()
     private var conversationKey: String?
+    // Invalidate in-flight calendar requests when leaving or switching chats.
+    private var membershipRevision = 0
     /// Set when Coucal was opened by tapping an invite bubble.
     private var pendingInviteCode: String?
     /// Set when Coucal was opened by tapping a plan bubble.
@@ -96,6 +98,9 @@ final class ChatModel {
         participantCount = conversation.remoteParticipantIdentifiers.count + 1
         let key = ConversationStore.key(for: conversation)
         if conversationKey != key {
+            screen = .loading
+            membershipRevision += 1
+            lastAvailability = nil
             presentation = PlanPresentation()
             pendingUpdate = nil
             planSession = nil
@@ -151,6 +156,7 @@ final class ChatModel {
     /// "start" screen.
     func load() async {
         guard case .signedIn = auth.state, let token = TokenStore.read() else { return }
+        let revision = membershipRevision
         do {
             if let code = pendingPlanCode {
                 pendingPlanCode = nil
@@ -158,6 +164,7 @@ final class ChatModel {
                 pendingPlanDate = nil
                 screen = .working("Opening plan…")
                 let plan = try await api.plan(shareCode: code, at: date, token: token)
+                guard revision == membershipRevision else { return }
                 // The plan's group is this chat's group, if they're in it.
                 if plan.inGroup { remember(plan.groupId) }
                 // The API falls back to another occurrence if the requested
@@ -170,7 +177,7 @@ final class ChatModel {
             } else if let code = pendingInviteCode {
                 screen = .working("Checking invitation…")
                 let memberships = try await api.myGroups(token: token)
-                guard pendingInviteCode == code else { return }
+                guard revision == membershipRevision, pendingInviteCode == code else { return }
                 pendingInviteCode = nil
                 switch InviteDestination(code: code, memberships: memberships) {
                 case .calendar(let groupId):
@@ -185,18 +192,22 @@ final class ChatModel {
             } else {
                 // Not recognized (a new chat, or its anonymous IDs changed).
                 // Offer their groups too; if that fails, they can still start.
-                existingGroups = (try? await api.myGroups(token: token)) ?? []
+                let groups = (try? await api.myGroups(token: token)) ?? []
+                guard revision == membershipRevision else { return }
+                existingGroups = groups
                 screen = .start
             }
         } catch APIError.notSignedIn {
             await auth.signOut()
         } catch APIError.notFound(let message) {
+            guard revision == membershipRevision else { return }
             // A stale invite or plan, or a group they've left: start fresh.
             pendingInviteCode = nil
             pendingPlanCode = nil
             if let key = conversationKey { ConversationStore.forget(key: key) }
             screen = .problem(message)
         } catch {
+            guard revision == membershipRevision else { return }
             screen = .problem(error.localizedDescription)
         }
     }
@@ -227,6 +238,40 @@ final class ChatModel {
         } catch {
             screen = .problem(error.localizedDescription)
         }
+    }
+
+    /// Clear local links only after the server confirms membership is gone.
+    func leaveGroup(_ groupId: String) async {
+        guard case .glance(let current) = screen, current.group.id == groupId,
+              let token = TokenStore.read() else { return }
+        let key = conversationKey
+        membershipRevision += 1
+        screen = .working("Leaving group…")
+        do {
+            try await api.leaveGroup(groupId: groupId, token: token)
+        } catch APIError.notSignedIn {
+            await auth.signOut()
+            return
+        } catch {
+            if conversationKey == key { screen = .problem(error.localizedDescription) }
+            return
+        }
+
+        ConversationStore.forget(groupId: groupId)
+        existingGroups.removeAll { $0.id == groupId }
+        if lastAvailability?.group.id == groupId { lastAvailability = nil }
+        guard conversationKey == key else { return }
+        screen = .loading
+        membershipRevision += 1
+        pendingInviteCode = nil
+        pendingPlanCode = nil
+        pendingPlanDate = nil
+        pendingUpdate = nil
+        planSession = nil
+        presentation = PlanPresentation()
+        navigation = CalendarNavigation()
+        isChangingRange = false
+        await load()
     }
 
     // MARK: Starting a group
@@ -566,7 +611,15 @@ final class ChatModel {
     /// The day or week in `range`.
     private func showGlance(groupId: String, token: String) async throws {
         let requested = range
-        let availability = try await api.availability(groupId: groupId, from: requested.start, to: requested.end, token: token)
+        let revision = membershipRevision
+        let availability: Availability
+        do {
+            availability = try await api.availability(groupId: groupId, from: requested.start, to: requested.end, token: token)
+        } catch {
+            guard revision == membershipRevision else { return }
+            throw error
+        }
+        guard revision == membershipRevision else { return }
         // Tapping ‹ › quickly: only show the answer for the latest request.
         guard requested == range else { return }
         lastAvailability = availability

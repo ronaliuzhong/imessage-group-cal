@@ -8,10 +8,11 @@
 import { revalidatePath } from "next/cache";
 import { notFound, redirect } from "next/navigation";
 import { signIn, signOut } from "@/auth";
-import { removeUserFromPlan, syncPlanForUser } from "@/lib/calendar-sync";
+import { syncPlanForUser } from "@/lib/calendar-sync";
 import { normalizeColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
 import { deleteAccountFor } from "@/lib/account";
+import { leaveGroupFor, upcomingIn } from "@/lib/group-membership";
 import { createGroupFor, joinGroupFor } from "@/lib/groups";
 import { createPlanFor, setPlanColorFor, setRsvpFor } from "@/lib/plan-writes";
 import { cancelPlanFor, undoCancelFor } from "@/lib/plan-cancellation";
@@ -57,26 +58,9 @@ export async function joinGroup(inviteCode: string) {
   redirect(`/groups/${group.id}`);
 }
 
-// Plans in a group that still have something coming up (or never end).
-const upcomingIn = (groupId: string) => ({
-  groupId,
-  OR: [{ seriesEnd: null }, { seriesEnd: { gt: new Date() } }],
-});
-
 export async function leaveGroup(groupId: string) {
   const user = await requireUser();
-  // Leaving means you're out of this group's upcoming plans too: take them off
-  // your calendar and drop your answers. (Past plans are left alone.)
-  const plans = await prisma.plan.findMany({ where: upcomingIn(groupId), select: { id: true } });
-  for (const plan of plans) await removeUserFromPlan(plan.id, user.id);
-
-  // deleteMany (rather than delete) doesn't error if they already left,
-  // e.g. from another tab.
-  await prisma.groupMember.deleteMany({ where: { groupId, userId: user.id } });
-  // Last one out deletes the group. These two steps deliberately aren't
-  // wrapped in a transaction: each commits on its own, so if the last two
-  // members leave at the same moment, whichever runs second sees nobody left.
-  await prisma.group.deleteMany({ where: { id: groupId, members: { none: {} } } });
+  await leaveGroupFor(user.id, groupId);
   redirect("/");
 }
 

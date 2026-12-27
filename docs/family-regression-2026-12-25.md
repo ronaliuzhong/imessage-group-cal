@@ -77,9 +77,9 @@ These are proposed priorities, not commitments. Promote any confirmed privacy le
 - **Web proposals.** Decide whether users need a Share to Messages prompt after creating a plan online. Calendar visibility and posting to a conversation are separate actions.
 - **Privacy controls.** Ask whether participants want coarser time blocks or sharing hours even when titles and locations remain hidden.
 
-## Current behavior confirmed in code
+## Behavior at the December 25 test
 
-Cancellation and leaving a group are web-only today. [Leaving a group](../src/app/actions.ts) clears responses for upcoming plans. Rejoining does not restore them. This matches the observation and is distinct from a synchronization failure.
+Cancellation and leaving a group were web-only at the time. [Leaving a group](../src/lib/group-membership.ts) clears responses for upcoming plans. Rejoining does not restore them. This matches the observation and is distinct from a synchronization failure.
 
 ## Batch 3 verification
 
@@ -148,3 +148,32 @@ attempt one automatic bubble update after the server confirms the change.
 They reuse the selected session or start one from the calendar. If Messages
 rejects the send, offer a manual draft. This avoids leaving a cancellation
 draft in the composer automatically when the user might choose Undo.
+
+## Batch 4 verification
+
+The calendar’s ••• menu now includes Leave group. This leaves the Coucal
+group only. It does not remove anyone from the Messages conversation.
+Both clients use the same server operation. Membership and upcoming RSVPs
+are removed together. Google Calendar cleanup happens after commit and is
+best effort. A failed Google deletion has no durable retry queue.
+
+### Simulator and website checks
+
+- [ ] In compact and expanded mode, choose Leave group, then Stay in group.
+  Verify the calendar, upcoming plans and RSVPs are unchanged.
+- [ ] Leave a disposable group. Reopen the chat and sign out and back in.
+  Verify no availability is visible and the group is absent from Link to an
+  existing group. Check an unrelated chat still opens its own calendar.
+- [ ] Open an old invite. Choose Not now, then verify membership stays absent.
+  Explicitly rejoin and check that upcoming RSVPs remain cleared. Opening a
+  shared plan as a guest must not rejoin the group.
+- [ ] Test leaving on the website and reopening the extension. Verify the
+  remaining members keep their plans and access. Check the last-member
+  deletion warning in a disposable group and verify its old invite expires.
+
+### Physical iPhones pending
+
+After the membership endpoint is deployed, check two accounts on different
+phones. Confirm availability sharing stops, upcoming series and individual
+Google events disappear for the departing member, and the remaining member’s
+events stay intact. Check that no message is sent to the chat on departure.

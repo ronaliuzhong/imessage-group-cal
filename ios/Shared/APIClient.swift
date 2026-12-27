@@ -286,8 +286,19 @@ struct APIClient {
 
     /// Your groups, most recently joined first.
     func myGroups(token: String) async throws -> [GroupListItem] {
-        let response: GroupListResponse = try await send(authorized(URLRequest(url: baseURL.appending(path: "api/app/groups")), token: token))
+        let url = baseURL.appending(path: "api/app/groups")
+        let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+        let response: GroupListResponse = try await send(authorized(request, token: token))
         return response.groups
+    }
+
+    func leaveGroup(groupId: String, token: String) async throws {
+        let url = baseURL.appending(path: "api/app/groups/\(groupId)/membership")
+        var request = authorized(URLRequest(url: url), token: token)
+        request.httpMethod = "DELETE"
+        struct Result: Decodable { let ok: Bool }
+        let result: Result = try await send(request)
+        guard result.ok else { throw APIError.badResponse }
     }
 
     /// Confirming an invitation. Joining twice is fine.

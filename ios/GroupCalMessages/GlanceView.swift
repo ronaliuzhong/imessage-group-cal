@@ -20,6 +20,7 @@ struct GlanceView: View {
     let onPropose: (Date?, Int?) -> Void
     /// Tapping a plan (on the calendar or in "Upcoming plans").
     let onOpenPlan: (_ shareCode: String, _ date: Date) -> Void
+    let onLeave: () -> Void
     let onSignOut: () -> Void
     /// Returns an error message if deleting didn't work.
     let onDeleteAccount: () async -> String?
@@ -36,7 +37,7 @@ struct GlanceView: View {
                     calendarHeight: min(max(panel.size.height - 150, 160), 460),
                     onSpan: onSpan, onMove: onMove, onToday: onToday, onInvite: onInvite, onRefresh: onRefresh,
                     onPropose: onPropose, onOpenPlan: onOpenPlan,
-                    onSignOut: onSignOut, onDeleteAccount: onDeleteAccount
+                    onLeave: onLeave, onSignOut: onSignOut, onDeleteAccount: onDeleteAccount
                 )
             }
         }
@@ -60,9 +61,20 @@ struct GlanceContent: View {
     let onRefresh: () -> Void
     let onPropose: (Date?, Int?) -> Void
     let onOpenPlan: (_ shareCode: String, _ date: Date) -> Void
+    let onLeave: () -> Void
     let onSignOut: () -> Void
     /// Returns an error message if deleting didn't work.
     let onDeleteAccount: () async -> String?
+
+    @State private var confirmingLeave = false
+    private var lastMember: Bool { availability.members.count == 1 }
+
+    private var leaveExplanation: String {
+        let consequence = lastMember
+            ? "You’re the last member. This permanently deletes the group and its plans."
+            : "Rejoining won’t restore your RSVPs. The group is deleted when the last member leaves."
+        return "Deleting Coucal alone won’t stop sharing. Leaving stops sharing your availability and removes your upcoming RSVPs and synced Google Calendar events. \(consequence)"
+    }
 
     @State private var confirmingDelete = false
     @State private var deleteError: String?
@@ -78,12 +90,20 @@ struct GlanceContent: View {
                 }
                 .accessibilityLabel("Refresh")
                 Menu {
+                    Button("Leave group…", role: .destructive) { confirmingLeave = true }
+                    Divider()
                     Button("Sign out", action: onSignOut)
                     Button("Delete account…", role: .destructive) { confirmingDelete = true }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .accessibilityLabel("Account")
+                .accessibilityLabel("Group and account options")
+            }
+            .confirmationDialog("Leave “\(availability.group.name)”?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+                Button(lastMember ? "Leave and delete group" : "Leave group", role: .destructive, action: onLeave)
+                Button("Stay in group", role: .cancel) {}
+            } message: {
+                Text(leaveExplanation)
             }
             .confirmationDialog("Delete your Coucal account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete account", role: .destructive) {

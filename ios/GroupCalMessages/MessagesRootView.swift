@@ -87,6 +87,7 @@ struct MessagesRootView: View {
                 onRefresh: { Task { await model.load() } },
                 onPropose: { start, minutes in model.beginProposal(at: start, minutes: minutes) },
                 onOpenPlan: { code, date in Task { await model.openPlan(shareCode: code, date: date) } },
+                onLeave: { Task { await model.leaveGroup(availability.group.id) } },
                 onSignOut: { Task { await model.auth.signOut() } },
                 onDeleteAccount: { await model.auth.deleteAccount() }
             )
@@ -180,7 +181,7 @@ private struct SignInPanel: View {
 
 private struct SharingNotice: View {
     var body: some View {
-        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Deleting the app doesn’t stop sharing. To stop, leave this group on coucal.app.")
+        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Deleting the app doesn’t stop sharing. To stop, open the calendar’s ••• menu and choose Leave group.")
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
