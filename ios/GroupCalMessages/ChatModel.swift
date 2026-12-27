@@ -7,7 +7,7 @@ import SwiftUI
 ///
 /// A chat becomes a group when someone taps "Start Coucal in this chat":
 /// that creates the group and puts an invite bubble in the chat. Everyone else
-/// joins by tapping the bubble. After that, opening Coucal in the chat
+/// reviews the invite before joining. After that, opening Coucal in the chat
 /// shows its group at a glance, where anyone can propose a plan: that sends a
 /// plan bubble people answer (Going / Can't make it) right in the chat.
 @MainActor
@@ -17,6 +17,7 @@ final class ChatModel {
         case loading
         /// This chat has no group yet (on this device).
         case start
+        case reviewInvite(String)
         /// Typing the new group's name.
         case naming
         case working(String)
@@ -76,6 +77,7 @@ final class ChatModel {
 
     /// Coucal opened in a chat (possibly by tapping a bubble).
     func activate(in conversation: MSConversation) async {
+        if case .reviewInvite = screen { screen = .loading }
         participantCount = conversation.remoteParticipantIdentifiers.count + 1
         conversationKey = ConversationStore.key(for: conversation)
         pendingInviteCode = nil
@@ -97,10 +99,12 @@ final class ChatModel {
     private func noteBubble(_ message: MSMessage) -> Bool {
         guard let url = message.url else { return false }
         if let code = Self.inviteCode(in: url) {
+            pendingPlanCode = nil
             pendingInviteCode = code
             return true
         }
         if let code = Self.planCode(in: url) {
+            pendingInviteCode = nil
             pendingPlanCode = code
             pendingPlanDate = Self.planDate(in: url)
             planSession = message.session
@@ -120,7 +124,7 @@ final class ChatModel {
         await load()
     }
 
-    /// Works out what to show: join from a bubble, this chat's group, or the
+    /// Works out what to show: review a bubble, this chat's group, or the
     /// "start" screen.
     func load() async {
         guard case .signedIn = auth.state, let token = TokenStore.read() else { return }
@@ -135,11 +139,17 @@ final class ChatModel {
                 if plan.inGroup { remember(plan.groupId) }
                 screen = .plan(plan)
             } else if let code = pendingInviteCode {
-                screen = .working("Joining…")
-                let group = try await api.joinGroup(inviteCode: code, token: token)
+                screen = .working("Checking invitation…")
+                let memberships = try await api.myGroups(token: token)
+                guard pendingInviteCode == code else { return }
                 pendingInviteCode = nil
-                remember(group.id)
-                try await showGlance(groupId: group.id, token: token)
+                switch InviteDestination(code: code, memberships: memberships) {
+                case .calendar(let groupId):
+                    remember(groupId)
+                    try await showGlance(groupId: groupId, token: token)
+                case .review:
+                    screen = .reviewInvite(code)
+                }
             } else if let key = conversationKey, let groupId = ConversationStore.groupId(for: key) {
                 if case .glance = screen {} else { screen = .loading }
                 try await showGlance(groupId: groupId, token: token)
@@ -157,6 +167,22 @@ final class ChatModel {
             pendingPlanCode = nil
             if let key = conversationKey { ConversationStore.forget(key: key) }
             screen = .problem(message)
+        } catch {
+            screen = .problem(error.localizedDescription)
+        }
+    }
+
+    func confirmInvite(_ code: String) async {
+        guard screen == .reviewInvite(code), let token = TokenStore.read() else { return }
+        let key = conversationKey
+        screen = .working("Joining…")
+        do {
+            let group = try await api.joinGroup(inviteCode: code, token: token)
+            guard conversationKey == key else { return }
+            remember(group.id)
+            try await showGlance(groupId: group.id, token: token)
+        } catch APIError.notSignedIn {
+            await auth.signOut()
         } catch {
             screen = .problem(error.localizedDescription)
         }
@@ -367,7 +393,7 @@ final class ChatModel {
         // An automatic name ("Rona's chat") would read oddly here.
         let caption = group.autoNamed ? "See when we're both free" : "Join \(group.name) on Coucal"
         layout.caption = caption
-        layout.subcaption = group.autoNamed ? "Tap to join on Coucal" : "See when everyone's free"
+        layout.subcaption = group.autoNamed ? "Tap to review the invite" : "See when everyone's free"
         let message = MSMessage(session: MSSession())
         message.layout = layout
         // The extension recognizes this link; anyone without the app (or on

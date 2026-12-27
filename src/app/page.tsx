@@ -118,7 +118,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               name="name"
               required
               maxLength={60}
-              placeholder="Roommates"
+              placeholder="Group Chat Name"
               className="rounded-md border border-line bg-surface px-3 py-2"
             />
             <ColorPicker name="color" />

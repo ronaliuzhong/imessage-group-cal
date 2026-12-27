@@ -86,3 +86,19 @@ struct GlanceTests {
         #expect(a.freeCount(in: a.segments[3]) == 1)
     }
 }
+
+struct InviteDestinationTests {
+    let membership = GroupListItem(
+        id: "group", name: "Friends", autoNamed: false, inviteCode: "AbC",
+        joinUrl: URL(string: "https://example.com/join/AbC")!, memberCount: 2
+    )
+
+    @Test func newOrFormerMembersReviewBeforeJoining() {
+        #expect(InviteDestination(code: "AbC", memberships: []) == .review)
+        #expect(InviteDestination(code: "abc", memberships: [membership]) == .review)
+    }
+
+    @Test func currentMembersOpenTheirCalendar() {
+        #expect(InviteDestination(code: "AbC", memberships: [membership]) == .calendar(groupId: "group"))
+    }
+}

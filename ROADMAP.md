@@ -40,7 +40,7 @@ on physical phones before checking off the corresponding behavior.
 
 - [x] Preserve the selected day through day/week switches. Test a round trip
   outside the current week and keep Today as the explicit reset.
-- [ ] **Batch 3** — Restore the calendar’s previous presentation size when
+- [ ] **Batch 3**—Restore the calendar’s previous presentation size when
   exiting a proposal, returning from plan details or cancelling an edit.
   Avoid redundant compact requests. Preserve the selected date and day/week
   view where possible. Test each path from both compact and expanded views.
@@ -50,9 +50,15 @@ on physical phones before checking off the corresponding behavior.
   permission and recurrence rules. Test single, following and all dates.
 - [ ] Let members leave from iMessage with confirmation. Clear the local
   chat association and verify reopening the chat does not silently rejoin.
+  Add a note beside Leave group in Batch 4. “Deleting Coucal doesn’t leave
+  the group. Leave here to stop sharing your availability.”
 
 ### Follow-up work
 
+- [ ] **Open Messages onboarding.** Keep the button during beta. On a physical
+  iPhone it opened a blank message composer. Observe whether first-time users
+  can dismiss it, find an existing chat and open Coucal without help. Record
+  where they hesitate or need guidance, then revisit the button and instructions.
 - [ ] Check first-time invitation behavior on a phone without Coucal once
   the App Store listing is reachable.
 - [ ] Explore quieter group RSVPs while retaining one-to-one confirmations.
@@ -121,8 +127,10 @@ Phase 2 the extension replaces this:
 
 - Proposing a plan drops an interactive bubble into the chat; people answer
   Going / Can't make it right in the bubble.
-- The bubble also works as the invite: using it puts you in that chat's
-  group, so there's no separate invite link.
+- An invite bubble checks current memberships on the server because a saved
+  chat association can outlive membership. Existing members go straight to
+  the calendar. Everyone else reviews what they’ll share and taps Join group.
+  Opening a plan or dismissing an invite does not grant membership.
 - Each bubble carries a web link behind it. Anyone without the app
   (including Android) gets that link, which opens today's plan and join
   pages. So those pages stay, as the fallback.

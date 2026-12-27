@@ -44,8 +44,15 @@ export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
       <p className="text-sm uppercase tracking-wide text-secondary">You&apos;re invited to</p>
       <h1 className="text-3xl font-semibold">{group.name}</h1>
       <p className="text-secondary">
-        {count} {count === 1 ? "person has" : "people have"} joined. Joining shares when you&apos;re
-        busy or free with this group—never what your events are.
+        {count} {count === 1 ? "person has" : "people have"} joined.
+      </p>
+      <p>
+        Group members can see when you’re free and the start and end times of busy periods.
+        Your personal event titles, locations and notes stay private.
+      </p>
+      <p className="text-secondary">
+        Deleting the app doesn’t stop sharing. To stop sharing with this group, open its page on
+        coucal.app and choose Leave group.
       </p>
       {userId ? (
         <form action={joinGroup.bind(null, code)}>

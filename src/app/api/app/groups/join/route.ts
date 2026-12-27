@@ -1,7 +1,7 @@
 import { groupSummary, jsonBody, jsonError, withAppUser } from "@/lib/app-api";
 import { joinGroupFor } from "@/lib/groups";
 
-// POST: tapping an invite bubble. Body: { "inviteCode": "…" }
+// POST: confirming an invitation. Body: { "inviteCode": "…" }
 // → { "group": { id, name, inviteCode, joinUrl } }. Joining twice is fine.
 export async function POST(request: Request) {
   return withAppUser(request, async (user) => {

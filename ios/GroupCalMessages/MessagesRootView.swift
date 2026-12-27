@@ -38,6 +38,18 @@ struct MessagesRootView: View {
                 onStart: { model.beginStart() },
                 onLink: { group in Task { await model.link(to: group) } }
             )
+        case .reviewInvite(let code):
+            ScrollView {
+                VStack(spacing: 12) {
+                    Text("Join this Coucal group?").font(.headline)
+                    SharingNotice()
+                    Button("Join group") { Task { await model.confirmInvite(code) } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Not now") { Task { await model.load() } }
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+            }
         case .naming:
             NameGroupForm(
                 onStart: { name in Task { await model.startGroup(named: name) } },
@@ -135,6 +147,15 @@ private struct SignInPanel: View {
     }
 }
 
+private struct SharingNotice: View {
+    var body: some View {
+        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Deleting the app doesn’t stop sharing. To stop, leave this group on coucal.app.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+    }
+}
+
 private struct StartPanel: View {
     let isOneOnOne: Bool
     let existingGroups: [GroupListItem]
@@ -147,16 +168,10 @@ private struct StartPanel: View {
             VStack(spacing: 12) {
                 Text(isOneOnOne ? "See when you're both free" : "See when this chat is free")
                     .font(.headline)
-                Text(isOneOnOne
-                    ? "Start Coucal here and send an invite. Once they tap it, you'll both see each other's free/busy times."
-                    : "Start Coucal here and send an invite. Everyone who joins shares their free/busy times with the chat.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
                 Button("Start Coucal in this chat", action: onStart)
                     .buttonStyle(.borderedProminent)
 
-                Text("Already started? Tap the Coucal invite in this chat to join.")
+                Text("Already invited? Tap the invite in this chat.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -203,31 +218,31 @@ private struct StartPanel: View {
 private struct NameGroupForm: View {
     let onStart: (String) -> Void
     let onCancel: () -> Void
-    // Messages doesn't tell us the chat's name, so ask, with a default that
-    // makes skipping one tap.
-    @State private var name = "Group chat"
+    @State private var name = ""
     @FocusState private var focused: Bool
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var groupName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Group chat" : trimmed
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Name this group")
                 .font(.title3.bold())
-            Text("Shown on the Coucal website, to tell your groups apart.")
+            Text("Leave blank to use “Group chat”. Members see this name on coucal.app.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            TextField("Roommates", text: $name)
+            TextField("Group Chat Name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .submitLabel(.done)
-                .onSubmit { if !trimmed.isEmpty { onStart(trimmed) } }
+                .onSubmit { onStart(groupName) }
             HStack {
                 Button("Cancel", action: onCancel)
                 Spacer()
-                Button("Start and send invite") { onStart(trimmed) }
+                Button("Start and send invite") { onStart(groupName) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(trimmed.isEmpty)
             }
             Spacer()
         }

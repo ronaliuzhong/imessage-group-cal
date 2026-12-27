@@ -43,6 +43,21 @@ struct GroupListItem: Decodable, Equatable, Sendable, Identifiable {
     let memberCount: Int
 }
 
+// An invite can open a current membership, but only an explicit Join
+// action can create one. A previous chat association may be stale.
+enum InviteDestination: Equatable {
+    case calendar(groupId: String)
+    case review
+
+    init(code: String, memberships: [GroupListItem]) {
+        if let group = memberships.first(where: { $0.inviteCode == code }) {
+            self = .calendar(groupId: group.id)
+        } else {
+            self = .review
+        }
+    }
+}
+
 private struct GroupListResponse: Decodable {
     let groups: [GroupListItem]
 }
@@ -270,7 +285,7 @@ struct APIClient {
         return response.groups
     }
 
-    /// Tapping an invite bubble. Joining twice is fine.
+    /// Confirming an invitation. Joining twice is fine.
     func joinGroup(inviteCode: String, token: String) async throws -> GroupSummary {
         let response: GroupResponse = try await send(postJSON("api/app/groups/join", ["inviteCode": inviteCode], token: token))
         return response.group

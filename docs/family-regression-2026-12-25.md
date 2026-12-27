@@ -36,10 +36,17 @@ All Batch 1 physical-device checks passed, including compact and expanded
 scrolling, time and range selection, plan taps, date navigation, Today and
 weekly availability in light and dark mode.
 
-**Resolved after restarting Messages.** After an Xcode install, Coucal was
-enabled in Settings but missing from the Messages app drawer. Closing and
-reopening Messages restored it. The cause is unknown. Monitor for recurrence
-after future installs and record the device, iOS version and build if it returns.
+**Reopened after a second Xcode install.** Twice on December 26, Coucal
+was missing from the Messages app drawer until Messages was closed and
+reopened. It was enabled in Settings during the first incident. Restarting
+Messages is a workaround. The cause and impact on TestFlight remain unknown.
+
+- [ ] Compare first install and update with Messages already running and
+  closed. Check the + menu in an existing iMessage chat before using Open
+  Messages. Repeat on TestFlight. Record iOS version, build and time.
+- [ ] If missing, check Settings and capture device Console logs for
+  GroupCalMessages and com.ronaliuzhong.groupcal.messages before restarting
+  Messages. Check whether the extension failed to launch or never launched.
 
 ## Suggested priorities
 
