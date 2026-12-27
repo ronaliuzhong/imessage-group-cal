@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { IPhonePrompt } from "@/components/iphone-prompt";
 import { auth } from "@/auth";
 import { joinGroup } from "@/app/actions";
 import { SignInButton } from "@/components/auth-buttons";
@@ -66,6 +67,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
       ) : (
         <SignInButton label="Sign in with Google to join" redirectTo={`/join/${code}`} />
       )}
+      <IPhonePrompt />
     </Card>
   );
 }

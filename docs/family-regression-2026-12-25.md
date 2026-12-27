@@ -25,7 +25,7 @@ Results summarize participant notes. A checklist item alone does not count as a 
 ## Before inviting independent testers
 
 - [x] **Vertical scrolling.** Record the device, iOS version, day or week view, and compact or expanded size. Try a quick vertical swipe on empty time and on a plan. Check whether early and late hours are reachable and whether a long press still selects a range. Treat unreachable times as a blocker.
-- [ ] **Startup.** With Xcode disconnected, time a cold launch and two repeat launches through Messages. Note time to first visible UI and time to usable calendar separately. The earlier blank panel later opened successfully. Treat a repeatable blank or stuck panel as a blocker.
+- [ ] **Launch check.** Open and reopen Coucal through Messages with Xcode disconnected. Treat a repeatable blank or stuck panel as a blocker. Defer performance timing until after beta testing.
 - [ ] **Cancellation and undo.** On coucal.app, open a disposable plan with two attendees, choose Edit, then Cancel this plan. Immediately undo. Confirm the plan and RSVPs return on both phones, with one Google entry each. Cancel again, let Undo expire and confirm removal on both calendars. Check an individual recurring date separately.
 - [ ] **Membership.** Have one member leave on the website. Confirm they lose group availability access while the others retain it. Sign out and back in, rejoin, and verify upcoming RSVPs stay cleared until the person responds again.
 - [ ] **Creation.** Confirm the organizer is marked Going automatically and gets exactly one Google event.
@@ -177,3 +177,27 @@ After the membership endpoint is deployed, check two accounts on different
 phones. Confirm availability sharing stops, upcoming series and individual
 Google events disappear for the departing member, and the remaining member’s
 events stay intact. Check that no message is sent to the chat on departure.
+
+## Batch 5 website verification
+
+- [ ] On a phone, use Groups beside Your week to reach the group list or
+  create a first group. Open a group and follow Your groups back to the list.
+  Check that desktop still shows the list alongside the calendar.
+- [ ] Create a plan in Safari. Verify no share sheet opens until you tap
+  Share plan. Choose Messages and check the draft link. Cancel sharing and
+  verify the plan remains available and the clipboard stays unchanged.
+- [ ] Use Copy link in a browser without system sharing. If clipboard access
+  is blocked, check the link is selected for manual copying.
+- [ ] Share a later occurrence of a repeating plan. Open the link while
+  signed out and verify signing in to RSVP preserves the selected date.
+- [ ] Open valid invite and plan links on iPhone. Verify the web actions
+  remain available above the iMessage note. Check Android and desktop
+  omit the note. Invalid links and cancelled plans should show no promotion.
+
+### App Store release
+
+Leave `COUCAL_APP_STORE_URL` unset during testing. Once Coucal is publicly
+available, set it to the verified HTTPS listing URL on apps.apple.com
+without tracking parameters. Verify the destination on an iPhone before
+announcing it. The app prompt reads this setting on the server and renders
+a download link only for a direct listing URL. It never redirects visitors.

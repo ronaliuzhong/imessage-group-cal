@@ -16,9 +16,8 @@ on physical phones before checking off the corresponding behavior.
 - [x] Restore vertical scrolling in day and week views, including full screen.
   Verify a swipe reaches all 24 hours, a tap picks a time and holding then
   dragging still selects a range.
-- [ ] Compare cold and repeat launches on a faster and slower phone without
-  Xcode attached. Investigate any blank or stuck extension separately from
-  slow calendar loading.
+- [ ] Open and reopen Coucal in Messages without Xcode attached. Investigate
+  a reproducibly blank or stuck extension before beta.
 - [ ] Confirm web cancellation, undo, restored RSVPs and eventual removal
   from both participants' Google calendars after a final cancellation.
 
@@ -54,6 +53,16 @@ on physical phones before checking off the corresponding behavior.
   the group. Leave here to stop sharing your availability.”
 
 ### Follow-up work
+
+- [ ] **Native links for web-shared plans (P2).** Explore Universal Links
+  so tapping a shared plan URL opens the same plan and selected date in
+  the installed iPhone app. Keep the web page available when the app
+  can't open the link. Investigate separately whether a link can open
+  the iMessage extension directly.
+
+- [ ] **After beta testing: startup performance (Batch 6).** Review reports
+  of slow launches. If the delay recurs, compare cold and repeat launches
+  across devices and time the first visible screen and usable calendar separately.
 
 - [ ] **Open Messages onboarding.** Keep the button during beta. On a physical
   iPhone it opened a blank message composer. Observe whether first-time users

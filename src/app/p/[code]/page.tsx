@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IPhonePrompt } from "@/components/iphone-prompt";
 import { auth } from "@/auth";
 import { AddToCalendar } from "@/components/add-to-calendar";
 import { SignInButton } from "@/components/auth-buttons";
@@ -149,7 +150,13 @@ export default async function PlanPage({ params, searchParams }: PageProps<"/p/[
       </p>
 
       {!plan.cancelledAt && (
-        <PlanActions plan={plan} shown={shown} repeating={Boolean(repeats)} viewerId={viewerId} code={code} />
+        <PlanActions
+          plan={plan}
+          shown={shown}
+          repeating={Boolean(repeats)}
+          viewerId={viewerId}
+          planPath={`/p/${code}${atParam}`}
+        />
       )}
     </Card>
   );
@@ -162,13 +169,13 @@ async function PlanActions({
   shown,
   repeating,
   viewerId,
-  code,
+  planPath,
 }: {
   plan: Plan;
   shown: ResolvedOccurrence;
   repeating: boolean;
   viewerId?: string;
-  code: string;
+  planPath: string;
 }) {
   const date = shown.originalStart;
   const myResponse = viewerId ? responseFor(viewerId, date, plan.rsvps, plan.occurrenceRsvps) : null;
@@ -200,13 +207,13 @@ async function PlanActions({
               myResponse={myResponse}
               answeredAll={!myDate}
             />
-            {myResponse === "GOING" && <CalendarStatus added={onCalendar} canAdd={canAddToGoogle} code={code} />}
+            {myResponse === "GOING" && <CalendarStatus added={onCalendar} canAdd={canAddToGoogle} planPath={planPath} />}
             {!myResponse && canAddToGoogle && (
               <p className="text-sm text-secondary">Tap Going and it&apos;s added to your Google Calendar.</p>
             )}
           </>
         ) : (
-          <SignInButton label="Sign in with Google to RSVP" redirectTo={`/p/${code}`} />
+          <SignInButton label="Sign in with Google to RSVP" redirectTo={planPath} />
         )}
 
         {/* Names only for signed-in viewers, so a forwarded link doesn't
@@ -229,7 +236,9 @@ async function PlanActions({
         )}
       </section>
 
-      {repeating && <OtherDates plan={plan} shown={shown} viewerId={viewerId} code={code} />}
+      <IPhonePrompt />
+
+      {repeating && <OtherDates plan={plan} shown={shown} viewerId={viewerId} code={plan.shareCode} />}
 
       {/* Manual options: for people who aren't signed in, or who use Apple
           Calendar instead of Google. */}
@@ -260,7 +269,7 @@ async function PlanActions({
 
       <section className="flex flex-col gap-2 border-t border-line pt-4">
         <h2 className="text-sm font-medium text-secondary">Share this plan</h2>
-        <CopyLink path={`/p/${code}`} label="Plan link" />
+        <CopyLink path={planPath} label="Plan link" shareTitle={shown.title} />
       </section>
     </>
   );
@@ -319,7 +328,7 @@ function OtherDates({
 }
 
 // Whether "Going" actually landed on their Google Calendar, and what to do if not.
-function CalendarStatus({ added, canAdd, code }: { added: boolean; canAdd: boolean; code: string }) {
+function CalendarStatus({ added, canAdd, planPath }: { added: boolean; canAdd: boolean; planPath: string }) {
   if (added) {
     return (
       <p className="text-sm text-positive">
@@ -333,7 +342,7 @@ function CalendarStatus({ added, canAdd, code }: { added: boolean; canAdd: boole
         <p className="text-secondary">
           Reconnect Google to have plans added to your calendar automatically.
         </p>
-        <SignInButton label="Reconnect Google Calendar" redirectTo={`/p/${code}`} />
+        <SignInButton label="Reconnect Google Calendar" redirectTo={planPath} />
       </div>
     );
   }
