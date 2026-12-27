@@ -7,7 +7,16 @@ import { cancelPlanFor, undoCancelFor } from "./plan-cancellation";
 import { updatePlanFor } from "./plan-edits";
 import { setRsvpFor } from "./plan-writes";
 import { editablePlan, loadCalendarPlans, planViewer } from "./plans";
+import { POST as cancel } from "@/app/api/app/plans/cancel/route";
+import { POST as undo } from "@/app/api/app/plans/undo-cancel/route";
 import { prisma } from "./db";
+
+vi.mock("./app-auth", () => ({
+  appUserFrom: (request: Request) => {
+    const id = request.headers.get("x-test-user");
+    return id ? { id } : null;
+  },
+}));
 
 vi.mock("node:crypto", async (importOriginal) => {
   const crypto = await importOriginal<typeof import("node:crypto")>();
@@ -80,6 +89,52 @@ describe.skipIf(!process.env.COUCAL_TEST_DATABASE_URL)("plan workflows on Postgr
     expect(await undoCancelFor(id, result.undoId)).toHaveProperty("error");
     expect(await setRsvpFor(guest, id, "NOT_GOING")).toBe(true);
     expect(await count()).toBe(0);
+  });
+
+  function post(user: string, body: object) {
+    return new Request("http://localhost", {
+      method: "POST", headers: { "x-test-user": user }, body: JSON.stringify(body),
+    });
+  }
+
+  it("refuses missing authorization, invalid scopes and stale cancellation dates", async () => {
+    const body = { planId: id, occurrence: second, scope: "this" };
+    expect((await cancel(post("", body))).status).toBe(401);
+    expect((await cancel(post(guest, body))).status).toBe(403);
+    expect((await cancel(post(id, { ...body, scope: undefined }))).status).toBe(400);
+    expect((await cancel(post(id, { ...body, occurrence: "2031-01-02T12:00:00Z" }))).status).toBe(400);
+    expect((await undo(post(id, {}))).status).toBe(400);
+  });
+
+  it.each(["this", "following", "all"])("cancels and restores %s through the app API", async (scope) => {
+    const response = await cancel(post(id, { planId: id, scope, occurrence: second }));
+    expect(response.status).toBe(200);
+    const { undoId, expiresAt } = await response.json();
+    expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now());
+    const dates = async () => (await loadCalendarPlans({
+      groupId: id, viewerId: id, timeMin: start, timeMax: new Date("2030-01-05"),
+    })).length;
+    expect(await dates()).toBe(scope === "this" ? 2 : scope === "following" ? 1 : 0);
+    expect((await undo(post(guest, { undoId }))).status).toBe(400);
+    expect((await undo(post(id, { undoId }))).status).toBe(200);
+    expect(await dates()).toBe(3);
+    expect((await undo(post(id, { undoId }))).status).toBe(400);
+  });
+
+  it("restores a single plan and refuses an expired undo", async () => {
+    const single = await prisma.plan.create({
+      data: { title: "Lunch", groupId: id, shareCode: randomUUID(), start, end: new Date(+start + 3600000) },
+    });
+    const body = { planId: single.id, occurrence: start.toISOString(), scope: "all" };
+    const first = await (await cancel(post(id, body))).json();
+    expect(await editablePlan({ id: single.id }, id)).toBeNull();
+    expect((await undo(post(id, first))).status).toBe(200);
+    expect(await editablePlan({ id: single.id }, id)).not.toBeNull();
+
+    const { undoId } = await (await cancel(post(id, body))).json();
+    await prisma.cancelUndo.update({ where: { id: undoId }, data: { createdAt: new Date(0) } });
+    expect((await undo(post(id, { undoId }))).status).toBe(400);
+    expect(await editablePlan({ id: single.id }, id)).toBeNull();
   });
 
   it("rolls back shortening the series when the continuation cannot be saved", async () => {

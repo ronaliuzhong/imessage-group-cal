@@ -9,8 +9,13 @@ final class MessagesViewController: MSMessagesAppViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        model.currentStyle = { [weak self] in self?.presentationStyle ?? .compact }
         model.requestStyle = { [weak self] style in
+            guard self?.presentationStyle != style else { return }
             self?.requestPresentationStyle(style)
+        }
+        model.activeChatKey = { [weak self] in
+            self?.activeConversation.map { ConversationStore.key(for: $0) }
         }
         model.insertMessage = { [weak self] message in
             guard let conversation = self?.activeConversation else { return }

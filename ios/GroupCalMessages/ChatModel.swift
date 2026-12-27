@@ -26,8 +26,10 @@ final class ChatModel {
         case proposing(Date, Int)
         /// A plan, opened from its bubble.
         case plan(PlanSummary)
+        case unavailableDate
         /// Changing a plan's details.
         case editing(PlanSummary)
+        case cancelled(PlanSummary, EditScope, CancellationReceipt, String?)
         case problem(String)
     }
 
@@ -54,6 +56,7 @@ final class ChatModel {
     private(set) var isChangingRange = false
 
     /// Hooks to Messages, set by MessagesViewController.
+    var currentStyle: @MainActor () -> MSMessagesAppPresentationStyle = { .compact }
     var requestStyle: @MainActor (MSMessagesAppPresentationStyle) -> Void = { _ in }
     var insertMessage: @MainActor (MSMessage) async throws -> Void = { _ in }
     /// Sends right away (no tap on send), for updating a plan bubble.
@@ -72,6 +75,18 @@ final class ChatModel {
     /// The tapped plan bubble's session: sending a message in the same
     /// session replaces the bubble instead of adding a new one.
     private var planSession: MSSession?
+    private var presentation = PlanPresentation()
+    private var pendingUpdate: (message: MSMessage, error: String)?
+    var updateError: String? { pendingUpdate?.error }
+    var activeChatKey: @MainActor () -> String? = { nil }
+
+    private func restoreCalendarStyle() {
+        if let style = presentation.returnToCalendar(from: currentStyle()) { requestStyle(style) }
+    }
+
+    private func restoreDetailStyle() {
+        if let style = presentation.returnToDetail(from: currentStyle()) { requestStyle(style) }
+    }
 
     // MARK: Opening
 
@@ -79,7 +94,13 @@ final class ChatModel {
     func activate(in conversation: MSConversation) async {
         if case .reviewInvite = screen { screen = .loading }
         participantCount = conversation.remoteParticipantIdentifiers.count + 1
-        conversationKey = ConversationStore.key(for: conversation)
+        let key = ConversationStore.key(for: conversation)
+        if conversationKey != key {
+            presentation = PlanPresentation()
+            pendingUpdate = nil
+            planSession = nil
+        }
+        conversationKey = key
         pendingInviteCode = nil
         pendingPlanCode = nil
         if let message = conversation.selectedMessage { noteBubble(message) }
@@ -105,6 +126,8 @@ final class ChatModel {
         }
         if let code = Self.planCode(in: url) {
             pendingInviteCode = nil
+            if case .glance = screen { presentation.calendar = currentStyle() }
+            pendingUpdate = nil
             pendingPlanCode = code
             pendingPlanDate = Self.planDate(in: url)
             planSession = message.session
@@ -137,7 +160,13 @@ final class ChatModel {
                 let plan = try await api.plan(shareCode: code, at: date, token: token)
                 // The plan's group is this chat's group, if they're in it.
                 if plan.inGroup { remember(plan.groupId) }
-                screen = .plan(plan)
+                // The API falls back to another occurrence if the requested
+                // date no longer exists. Never offer actions on that substitute.
+                if let date, plan.repeats, date != plan.originalStart {
+                    screen = .unavailableDate
+                } else {
+                    screen = .plan(plan)
+                }
             } else if let code = pendingInviteCode {
                 screen = .working("Checking invitation…")
                 let memberships = try await api.myGroups(token: token)
@@ -255,13 +284,14 @@ final class ChatModel {
         let time = start ?? Calendar.current.nextDate(
             after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime
         )!
+        presentation.calendar = currentStyle()
         screen = .proposing(time, minutes ?? 60)
         // The keyboard only shows in the expanded (full-height) view.
         requestStyle(.expanded)
     }
 
     func cancelProposal() {
-        requestStyle(.compact)
+        restoreCalendarStyle()
         if let availability = lastAvailability { screen = .glance(availability) } else { Task { await load() } }
     }
 
@@ -273,17 +303,18 @@ final class ChatModel {
         do {
             let plan = try await api.proposePlan(groupId: groupId, draft, token: token)
             try await insertMessage(planMessage(for: plan, session: MSSession()))
-            requestStyle(.compact)
+            if let style = presentation.proposalInserted(from: currentStyle()) { requestStyle(style) }
             try await showGlance(groupId: groupId, token: token)
         } catch {
+            restoreCalendarStyle()
             screen = .problem(error.localizedDescription)
         }
     }
 
     // MARK: Answering a plan
 
-    /// Going / Can't make it. Updates their Google Calendar (on the server)
-    /// and the bubble in the chat, so everyone sees who's going.
+    /// RSVPs only update the server and the open plan. Everyone gets
+    /// current attendance when they reopen the original bubble.
     /// For repeating plans `justThisDate` answers only the date on screen,
     /// otherwise every date ("all of them").
     func answer(_ response: PlanSummary.Response, justThisDate: Bool = false) async {
@@ -295,15 +326,10 @@ final class ChatModel {
                 shareCode: current.shareCode, response, occurrence: current.originalStart,
                 justThisDate: justThisDate, token: token
             )
+            guard screen == .plan(current) else { return }
             screen = .plan(updated)
-            // Opened from its bubble: update the bubble, so everyone sees
-            // who's going. Sending in the bubble's session replaces it; if
-            // Messages won't send right away, leave it in the message box.
-            if let planSession {
-                let message = planMessage(for: updated, session: planSession)
-                do { try await sendMessage(message) } catch { try await insertMessage(message) }
-            }
         } catch {
+            guard screen == .plan(current) else { return }
             screen = .problem(error.localizedDescription)
         }
     }
@@ -312,6 +338,7 @@ final class ChatModel {
 
     func beginEdit() {
         guard case .plan(let plan) = screen else { return }
+        presentation.detail = currentStyle()
         screen = .editing(plan)
         // The keyboard only shows in the expanded (full-height) view.
         requestStyle(.expanded)
@@ -320,30 +347,123 @@ final class ChatModel {
     func cancelEdit() {
         guard case .editing(let plan) = screen else { return }
         screen = .plan(plan)
+        restoreDetailStyle()
     }
 
     /// Saves the new details (everyone's Google Calendar is updated on the
-    /// server) and, if it was opened from its bubble, updates the bubble.
+    /// server) and sends one update in the originating conversation.
     func saveEdit(_ draft: PlanDraft, scope: EditScope = .all) async {
         guard case .editing(let plan) = screen, let token = TokenStore.read() else { return }
-        screen = .working("Saving…")
+        guard let change = PlanChange(before: plan.editableDetails, after: draft, scope: scope) else {
+            cancelEdit()
+            return
+        }
+        let key = conversationKey
+        let progress = Screen.working("Saving…")
+        screen = progress
         do {
             let updated = try await api.editPlan(
                 shareCode: plan.shareCode, draft, scope: scope, occurrence: plan.originalStart, token: token
             )
+            guard key == conversationKey, screen == progress else { return }
+            await notifyChat(about: updated, change: change)
+            guard key == conversationKey, screen == progress else { return }
             screen = .plan(updated)
-            if let planSession {
-                let message = planMessage(for: updated, session: planSession)
-                do { try await sendMessage(message) } catch { try await insertMessage(message) }
-            }
+            restoreDetailStyle()
         } catch {
+            guard key == conversationKey, screen == progress else { return }
+            restoreDetailStyle()
             screen = .problem(error.localizedDescription)
         }
+    }
+
+    /// Send only after the server commits. A calendar tap has no session,
+    /// so create one and reuse it for subsequent changes, including undo.
+    private func notifyChat(about plan: PlanSummary, change: PlanChange) async {
+        pendingUpdate = nil
+        guard let key = conversationKey, activeChatKey() == key else { return }
+        let session = planSession ?? MSSession()
+        let message = change.message(title: plan.title, url: plan.url, session: session)
+        let origin = screen
+        do {
+            try await sendMessage(message)
+            guard conversationKey == key, screen == origin else { return }
+            planSession = session
+        } catch {
+            guard conversationKey == key, screen == origin else { return }
+            // A slow sync can outlast the recent touch required by Messages.
+            // Avoid putting a stale cancellation in the composer before undo.
+            pendingUpdate = (message, "Saved, but Messages couldn’t send the update.")
+        }
+    }
+
+    func shareUpdate() async {
+        guard let message = pendingUpdate?.message, let key = conversationKey, activeChatKey() == key else { return }
+        let origin = screen
+        pendingUpdate = nil
+        do {
+            try await insertMessage(message)
+            guard conversationKey == key, screen == origin else { return }
+            requestStyle(.compact)
+        } catch {
+            guard conversationKey == key, screen == origin else { return }
+            pendingUpdate = (message, "Couldn’t add the update to Messages. Try again.")
+        }
+    }
+
+    private func notifyCancellation(_ plan: PlanSummary, scope: EditScope, undone: Bool) async {
+        let change = PlanChange(cancellationUndone: undone, scope: scope,
+                                when: PlanTime.describe(plan.start, plan.end), repeats: plan.repeats)
+        await notifyChat(about: plan, change: change)
+    }
+
+    // MARK: Cancellation
+
+    func cancelPlan(scope: EditScope) async {
+        guard case .plan(let plan) = screen, plan.inGroup, !plan.cancelled, !isAnswering,
+              let token = TokenStore.read() else { return }
+        let key = conversationKey
+        let progress = Screen.working("Cancelling…")
+        screen = progress
+        do {
+            let receipt = try await api.cancelPlan(plan, scope: scope, token: token)
+            guard key == conversationKey, screen == progress else { return }
+            await notifyCancellation(plan, scope: scope, undone: false)
+            guard key == conversationKey, screen == progress else { return }
+            screen = .cancelled(plan, scope, receipt, nil)
+        } catch {
+            guard key == conversationKey, screen == progress else { return }
+            screen = .problem(error.localizedDescription)
+        }
+    }
+
+    func undoCancellation() async {
+        guard case .cancelled(let plan, let scope, let receipt, _) = screen,
+              let token = TokenStore.read() else { return }
+        let key = conversationKey
+        let progress = Screen.working("Restoring…")
+        screen = progress
+        do {
+            try await api.undoCancellation(receipt, token: token)
+        } catch {
+            guard key == conversationKey, screen == progress else { return }
+            screen = .cancelled(plan, scope, receipt, error.localizedDescription)
+            return
+        }
+        guard key == conversationKey, screen == progress else { return }
+        await notifyCancellation(plan, scope: scope, undone: true)
+        guard key == conversationKey, screen == progress else { return }
+        // Reload the original occurrence, including its restored RSVPs.
+        pendingPlanCode = plan.shareCode
+        pendingPlanDate = plan.originalStart
+        await load()
     }
 
     /// Tapping a plan on the calendar or in "Upcoming plans". There's no
     /// bubble to update, so answering there only changes the plan itself.
     func openPlan(shareCode: String, date: Date? = nil) async {
+        presentation.calendar = currentStyle()
+        pendingUpdate = nil
         pendingPlanCode = shareCode
         pendingPlanDate = date
         planSession = nil
@@ -356,35 +476,38 @@ final class ChatModel {
     func setPlanColor(_ color: String?) async {
         guard case .plan(let current) = screen, let token = TokenStore.read() else { return }
         do {
-            screen = .plan(try await api.setPlanColor(
+            let updated = try await api.setPlanColor(
                 shareCode: current.shareCode, color: color, occurrence: current.originalStart, token: token
-            ))
+            )
+            guard screen == .plan(current) else { return }
+            screen = .plan(updated)
         } catch {
+            guard screen == .plan(current) else { return }
             screen = .problem(error.localizedDescription)
         }
     }
 
     /// From a plan back to the chat's calendar.
     func backToCalendar() async {
-        requestStyle(.compact)
+        restoreCalendarStyle()
+        pendingUpdate = nil
+        planSession = nil
         await load()
     }
 
     // MARK: Helpers
 
-    /// A plan's bubble: its name, when, and how many are going.
+    /// The bubble is static between edits, so keep live counts in the plan.
     private func planMessage(for plan: PlanSummary, session: MSSession) -> MSMessage {
         let layout = MSMessageTemplateLayout()
-        layout.caption = plan.title
-        layout.subcaption = plan.repeatLabel.map { "\(PlanTime.describe(plan.start, plan.end)) · \($0)" }
-            ?? PlanTime.describe(plan.start, plan.end)
-        layout.trailingSubcaption = plan.going.count == 1 ? "1 going" : "\(plan.going.count) going"
         let message = MSMessage(session: session)
-        message.layout = layout
-        // The extension recognizes this link; anyone without the app (or on
-        // Android) gets the website's plan page instead.
         message.url = plan.url
-        message.summaryText = "\(plan.title) · \(PlanTime.describe(plan.start, plan.end))"
+        let when = PlanTime.describe(plan.start, plan.end)
+        layout.caption = plan.title
+        layout.subcaption = plan.repeatLabel.map { "\(when) · \($0)" } ?? when
+        layout.trailingSubcaption = "View RSVPs"
+        message.summaryText = "\(plan.title) · \(when)"
+        message.layout = layout
         return message
     }
 

@@ -120,7 +120,12 @@ struct PlanSummary: Decodable, Equatable, Sendable {
     let hasOwnColor: Bool
 }
 
-/// For repeating plans: which dates an edit applies to.
+struct CancellationReceipt: Decodable, Equatable, Sendable {
+    let undoId: String
+    let expiresAt: Date
+}
+
+/// For repeating plans: which dates an edit or cancellation applies to.
 enum EditScope: String, Sendable {
     /// Just the date being viewed.
     case this
@@ -326,14 +331,35 @@ struct APIClient {
         return response.plan
     }
 
+    func cancelPlan(_ plan: PlanSummary, scope: EditScope, token: String) async throws -> CancellationReceipt {
+        let body = [
+            "planId": plan.id,
+            "scope": scope.rawValue,
+            "occurrence": plan.originalStart.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true))
+        ]
+        return try await send(postJSON("api/app/plans/cancel", body, token: token))
+    }
+
+    func undoCancellation(_ receipt: CancellationReceipt, token: String) async throws {
+        struct Result: Decodable { let ok: Bool }
+        let result: Result = try await send(postJSON("api/app/plans/undo-cancel", ["undoId": receipt.undoId], token: token))
+        guard result.ok else { throw APIError.badResponse }
+    }
+
     /// A plan, on a given date if it repeats (else its next date).
     func plan(shareCode: String, at date: Date? = nil, token: String) async throws -> PlanSummary {
+        let response: PlanResponse = try await send(planRequest(shareCode: shareCode, at: date, token: token))
+        return response.plan
+    }
+
+    // Opening an old bubble should always fetch the latest RSVPs.
+    func planRequest(shareCode: String, at date: Date?, token: String) -> URLRequest {
         var url = baseURL.appending(path: "api/app/plans/\(shareCode)")
         if let date {
-            url.append(queryItems: [URLQueryItem(name: "at", value: date.formatted(Date.ISO8601FormatStyle()))])
+            let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+            url.append(queryItems: [URLQueryItem(name: "at", value: date.formatted(iso))])
         }
-        let response: PlanResponse = try await send(authorized(URLRequest(url: url), token: token))
-        return response.plan
+        return authorized(URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData), token: token)
     }
 
     /// Going / Can't make it. For repeating plans: `justThisDate` answers only

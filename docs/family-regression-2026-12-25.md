@@ -80,3 +80,71 @@ These are proposed priorities, not commitments. Promote any confirmed privacy le
 ## Current behavior confirmed in code
 
 Cancellation and leaving a group are web-only today. [Leaving a group](../src/app/actions.ts) clears responses for upcoming plans. Rejoining does not restore them. This matches the observation and is distinct from a synchronization failure.
+
+## Batch 3 verification
+
+**Testing in progress.** Current manual checks are running in Xcode
+simulators. Multiple physical iPhones are unavailable for testing right
+now. Recipient delivery, alerts and cross-device sync remain unverified.
+
+**Open decision.** RSVPs are currently silent in both one-to-one and larger
+chats. After testing both, decide whether a one-to-one RSVP should notify
+the other person while larger groups stay quiet.
+
+### Changes
+
+- Added native cancellation with confirmation, recurring scopes and timed undo.
+- Preserved calendar and plan sizes on return. Creating a proposal shrinks
+  the extension so the sender can send the draft.
+- Added automatic chat updates for edits, cancellations and restorations,
+  with a manual draft fallback if Messages rejects the send.
+- Made RSVPs silent from both bubbles and calendars. New proposal bubbles
+  show View RSVPs. Reopening a bubble fetches current attendance.
+
+### Simulator checks in progress
+
+- [ ] From compact and expanded modes, select a future date in Day and Week.
+  Cancel a proposal, open a plan, cancel an edit and return to the calendar.
+  Verify the previous size, date and view at each step.
+- [ ] Create a plan from both sizes. Verify compact mode, the draft bubble,
+  View RSVPs and the Send button.
+- [ ] Choose Keep plan and verify nothing changes. Confirm guests cannot
+  cancel. Cancel a single plan, undo and check restored RSVPs. Repeat and
+  let the two-minute window expire.
+- [ ] On separate series, cancel a moved date, this and following dates
+  and all dates. Check unaffected dates and undo each change. Verify an old
+  bubble for a cancelled date cannot change another occurrence.
+- [ ] RSVP and change the answer from both the calendar and a bubble.
+  Check that no message or draft appears. Reopen and check names and counts.
+
+### Physical iPhone checks pending
+
+Phone builds use coucal.app. Test cancellation and undo after the new
+server routes are live. Use disposable plans and separate accounts.
+
+- [ ] Repeat the navigation and proposal checks in Messages on a phone.
+- [ ] In a one-to-one chat and a larger group, verify that RSVPs and changed
+  answers produce no recipient bubble or alert. Reopen the original bubble
+  on another phone and check attendance. Record preferences for each chat size.
+- [ ] Edit time and location together from a bubble and from the calendar.
+  Check for one clear update per save and none on an unchanged save.
+- [ ] Cancel and undo from both entry points. Verify the recipient sees the
+  right date, scope and status. If sending fails, check Add update to message
+  inserts a single draft and reveals the Send button.
+- [ ] Verify cancellation removes the affected events from both attendees’
+  Google calendars. Undo and verify RSVPs and events return without duplicates.
+
+### Implementation notes
+
+The native cancellation and undo routes use the website's permission checks,
+snapshots and calendar sync. The original occurrence identifies a moved date.
+The cancellation screen keeps the undo receipt in memory until dismissed.
+The server enforces ownership, single use and the two-minute deadline.
+
+Calendar and edit return sizes are independent because opening a plan can
+expand a compact calendar. A direct bubble launch without a saved calendar
+size leaves Messages in its current presentation. Edits, cancellations and undo
+attempt one automatic bubble update after the server confirms the change.
+They reuse the selected session or start one from the calendar. If Messages
+rejects the send, offer a manual draft. This avoids leaving a cancellation
+draft in the composer automatically when the user might choose Undo.

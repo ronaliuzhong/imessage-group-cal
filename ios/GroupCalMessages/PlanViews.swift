@@ -326,6 +326,7 @@ struct PlanView: View {
     let onAnswer: (_ response: PlanSummary.Response, _ justThisDate: Bool) -> Void
     let onBack: () -> Void
     let onEdit: () -> Void
+    let onCancelPlan: (EditScope) -> Void
     /// Opens a link (Apple Maps for the location) from inside Messages.
     let onOpenURL: (URL) -> Void
     /// Your color for the plan (nil = back to your group color).
@@ -390,6 +391,10 @@ struct PlanView: View {
                 people
                 if !plan.cancelled {
                     colorPicker
+                }
+                if canEdit {
+                    CancelPlanButton(plan: plan, onCancel: onCancelPlan)
+                        .disabled(isAnswering)
                 }
             }
             .padding()

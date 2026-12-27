@@ -41,9 +41,9 @@ on physical phones before checking off the corresponding behavior.
 - [x] Preserve the selected day through day/week switches. Test a round trip
   outside the current week and keep Today as the explicit reset.
 - [ ] **Batch 3**—Restore the calendar’s previous presentation size when
-  exiting a proposal, returning from plan details or cancelling an edit.
+  cancelling a proposal, returning from plan details or cancelling an edit.
   Avoid redundant compact requests. Preserve the selected date and day/week
-  view where possible. Test each path from both compact and expanded views.
+  view where possible. Creating a plan should shrink the extension for sending.
 - [ ] Make time and location changes clear in updated plan bubbles. Verify
   what recipients see in Messages before adding a second alert.
 - [ ] Let members cancel plans and undo from iMessage. Reuse the server's
@@ -61,7 +61,10 @@ on physical phones before checking off the corresponding behavior.
   where they hesitate or need guidance, then revisit the button and instructions.
 - [ ] Check first-time invitation behavior on a phone without Coucal once
   the App Store listing is reachable.
-- [ ] Explore quieter group RSVPs while retaining one-to-one confirmations.
+- [ ] Verify silent RSVPs on multiple iPhones once available. Batch 3 manual
+  testing is currently in Xcode simulators. Both chat sizes are silent today.
+  Decide whether one-to-one chats should notify the other person on RSVP
+  while larger groups remain silent.
 - [ ] Let people select several dates when responding to a recurring plan.
 - [ ] Evaluate frequently used group shortcuts, swipe dismissal, the bird
   icon, Outlook demand and whether email notifications are useful.
@@ -190,8 +193,8 @@ production status covers them too.
    likely approach is signing in inside the minimal home-screen app and
    sharing the login with the extension through the App Group.
 3. **Extension:** compact view (glance, "Waiting for...", Propose), expanded
-   view (week calendar, plan details), interactive bubble that updates in
-   place on RSVP, thread = group via the bubble, and a web fallback link.
+   view (week calendar, plan details), interactive bubble that opens
+   current attendance, thread = group via the bubble, and a web fallback link.
 4. **Testing:** simulator → own iPhone → TestFlight.
 
 ## Google access

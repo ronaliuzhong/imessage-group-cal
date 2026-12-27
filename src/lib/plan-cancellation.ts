@@ -55,7 +55,9 @@ const restoreException = (planId: string, e: SavedException) => ({
 
 // Cancels a plan, or for repeating plans just this date / this date and
 // every later one. Takes it off everyone's Google Calendar. Any member can.
-export async function cancelPlanFor(userId: string, planId: string, scope: EditScope = "all", occurrence?: string | null) {
+export async function cancelPlanFor(userId: string, planId: string, scope: EditScope = "all", occurrence?: string | null): Promise<
+  { error: string } | { groupId: string; undoId: string; expiresAt: Date }
+> {
   const result = await prisma.$transaction(async (tx) => {
     const plan = await editablePlan({ id: planId }, userId, tx);
     if (!plan) return { error: "This plan can't be cancelled." };
@@ -107,12 +109,12 @@ export async function cancelPlanFor(userId: string, planId: string, scope: EditS
     // Clear out old undo records while we're here, then save this one.
     await tx.cancelUndo.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - UNDO_WINDOW_MS) } } });
     const undo = await tx.cancelUndo.create({ data: { planId: plan.id, userId, snapshot } });
-    return { groupId: plan.groupId, undoId: undo.id, dropped };
+    return { groupId: plan.groupId, undoId: undo.id, expiresAt: new Date(undo.createdAt.getTime() + UNDO_WINDOW_MS), dropped };
   });
   if ("error" in result) return result;
   await deleteDetachedEvents(result.dropped);
   await syncPlanForEveryone(planId);
-  return { groupId: result.groupId, undoId: result.undoId };
+  return { groupId: result.groupId, undoId: result.undoId, expiresAt: result.expiresAt };
 }
 
 // Puts back whatever a cancellation changed, and re-adds it to everyone's

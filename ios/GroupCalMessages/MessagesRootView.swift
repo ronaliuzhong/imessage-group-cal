@@ -21,7 +21,24 @@ struct MessagesRootView: View {
                 Task { await model.activateAgain() }
             }
         case .signedIn:
-            chatScreen
+            VStack(spacing: 0) {
+                if let error = model.updateError, showsUpdateFallback {
+                    VStack(spacing: 4) {
+                        Text(error).font(.footnote)
+                        Button("Add update to message") { Task { await model.shareUpdate() } }
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                }
+                chatScreen
+            }
+        }
+    }
+
+    private var showsUpdateFallback: Bool {
+        switch model.screen {
+        case .plan, .cancelled: true
+        default: false
         }
     }
 
@@ -81,6 +98,13 @@ struct MessagesRootView: View {
                 onSend: { draft, _ in Task { await model.sendProposal(draft) } },
                 onCancel: { model.cancelProposal() }
             )
+        case .unavailableDate:
+            VStack(spacing: 12) {
+                Text("This date has changed or been cancelled.")
+                Button("Back to calendar") { Task { await model.backToCalendar() } }
+            }
+            .multilineTextAlignment(.center)
+            .padding()
         case .plan(let plan):
             PlanView(
                 plan: plan,
@@ -88,14 +112,21 @@ struct MessagesRootView: View {
                 onAnswer: { response, justThisDate in Task { await model.answer(response, justThisDate: justThisDate) } },
                 onBack: { Task { await model.backToCalendar() } },
                 onEdit: { model.beginEdit() },
+                onCancelPlan: { scope in Task { await model.cancelPlan(scope: scope) } },
                 onOpenURL: { model.openURL($0) },
                 onSetColor: { color in Task { await model.setPlanColor(color) } }
+            )
+        case .cancelled(let plan, let scope, let receipt, let error):
+            CancellationView(
+                title: plan.title, scope: scope, expiresAt: receipt.expiresAt, error: error,
+                onUndo: { Task { await model.undoCancellation() } },
+                onBack: { Task { await model.backToCalendar() } }
             )
         case .editing(let plan):
             ProposeForm(
                 heading: "Edit plan",
                 submitLabel: "Save",
-                footnote: "Everyone who's going gets the change in their Google Calendar.",
+                footnote: "Saving updates Google Calendar and sends an update to this chat.",
                 initialTitle: plan.title,
                 initialLocation: plan.location ?? "",
                 initialStart: plan.start,
