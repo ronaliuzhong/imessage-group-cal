@@ -49,7 +49,7 @@ struct MessagesRootView: View {
                 participantCount: model.participantCount,
                 span: model.span,
                 range: model.range,
-                canGoBack: model.offset > 0,
+                canGoBack: model.canGoBack,
                 isChangingRange: model.isChangingRange,
                 onSpan: { span in Task { await model.setSpan(span) } },
                 onMove: { step in Task { await model.move(by: step) } },

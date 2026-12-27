@@ -24,11 +24,22 @@ Results summarize participant notes. A checklist item alone does not count as a 
 
 ## Before inviting independent testers
 
-- [ ] **Vertical scrolling.** Record the device, iOS version, day or week view, and compact or expanded size. Try a quick vertical swipe on empty time and on a plan. Check whether early and late hours are reachable and whether a long press still selects a range. Treat unreachable times as a blocker.
+- [x] **Vertical scrolling.** Record the device, iOS version, day or week view, and compact or expanded size. Try a quick vertical swipe on empty time and on a plan. Check whether early and late hours are reachable and whether a long press still selects a range. Treat unreachable times as a blocker.
 - [ ] **Startup.** With Xcode disconnected, time a cold launch and two repeat launches through Messages. Note time to first visible UI and time to usable calendar separately. The earlier blank panel later opened successfully. Treat a repeatable blank or stuck panel as a blocker.
 - [ ] **Cancellation and undo.** On coucal.app, open a disposable plan with two attendees, choose Edit, then Cancel this plan. Immediately undo. Confirm the plan and RSVPs return on both phones, with one Google entry each. Cancel again, let Undo expire and confirm removal on both calendars. Check an individual recurring date separately.
 - [ ] **Membership.** Have one member leave on the website. Confirm they lose group availability access while the others retain it. Sign out and back in, rejoin, and verify upcoming RSVPs stay cleared until the person responds again.
 - [ ] **Creation.** Confirm the organizer is marked Going automatically and gets exactly one Google event.
+
+## December 26 follow-up
+
+All Batch 1 physical-device checks passed, including compact and expanded
+scrolling, time and range selection, plan taps, date navigation, Today and
+weekly availability in light and dark mode.
+
+**Resolved after restarting Messages.** After an Xcode install, Coucal was
+enabled in Settings but missing from the Messages app drawer. Closing and
+reopening Messages restored it. The cause is unknown. Monitor for recurrence
+after future installs and record the device, iOS version and build if it returns.
 
 ## Suggested priorities
 

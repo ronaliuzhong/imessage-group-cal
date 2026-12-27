@@ -44,3 +44,27 @@ struct CalendarPickTests {
         #expect(end.timeIntervalSince(start) == 90 * 60)
     }
 }
+
+struct CalendarNavigationTests {
+    @Test func weekPagingPreservesWeekdayAcrossDaylightSaving() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "America/New_York")!
+        let now = calendar.date(from: DateComponents(year: 2026, month: 3, day: 4, hour: 12))!
+        var navigation = CalendarNavigation()
+        navigation.move(by: 9, now: now, calendar: calendar)
+        let selected = navigation.range(now: now, calendar: calendar)
+        navigation.span = .week
+        let week = navigation.range(now: now, calendar: calendar)
+        #expect(week.contains(selected.start))
+        #expect(calendar.component(.weekday, from: week.start) == 1)
+        #expect(week.duration == 167 * 3600)
+        navigation.span = .day
+        #expect(navigation.range(now: now, calendar: calendar) == selected)
+        navigation.span = .week
+        navigation.move(by: -1, now: now, calendar: calendar)
+        navigation.span = .day
+        #expect(calendar.component(.day, from: navigation.range(now: now, calendar: calendar).start) == 6)
+        navigation.move(by: -7, now: now, calendar: calendar)
+        #expect(navigation.range(now: now, calendar: calendar).start == calendar.startOfDay(for: now))
+    }
+}

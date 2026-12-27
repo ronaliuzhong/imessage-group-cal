@@ -31,11 +31,7 @@ final class ChatModel {
     }
 
     /// How much of the calendar the at-a-glance view shows.
-    enum Span: String, CaseIterable, Identifiable {
-        case day = "Day"
-        case week = "Week"
-        var id: Self { self }
-    }
+    typealias Span = CalendarNavigation.Span
 
     let auth = AuthModel()
     private(set) var screen: Screen = .loading
@@ -50,27 +46,11 @@ final class ChatModel {
     private(set) var isAnswering = false
 
     /// Opens on the day; the Day | Week switch is under the calendar.
-    private(set) var span: Span = .day
-    /// Days (day view) or weeks (week view) from now. Never negative: like
-    /// the website, you can look ahead but not back.
-    private(set) var offset = 0
-    /// Loading a different day or week (the current one stays on screen).
+    private var navigation = CalendarNavigation()
+    var span: Span { navigation.span }
+    var range: DateInterval { navigation.range() }
+    var canGoBack: Bool { range.start > Date.now }
     private(set) var isChangingRange = false
-
-    /// The days on screen: one day, or Sunday through Saturday, in local time.
-    var range: DateInterval {
-        let calendar = Calendar.current
-        let today = calendar.startOfDay(for: .now)
-        switch span {
-        case .day:
-            let start = calendar.date(byAdding: .day, value: offset, to: today)!
-            return DateInterval(start: start, end: calendar.date(byAdding: .day, value: 1, to: start)!)
-        case .week:
-            let sunday = calendar.date(byAdding: .day, value: 1 - calendar.component(.weekday, from: today), to: today)!
-            let start = calendar.date(byAdding: .day, value: 7 * offset, to: sunday)!
-            return DateInterval(start: start, end: calendar.date(byAdding: .day, value: 7, to: start)!)
-        }
-    }
 
     /// Hooks to Messages, set by MessagesViewController.
     var requestStyle: @MainActor (MSMessagesAppPresentationStyle) -> Void = { _ in }
@@ -401,22 +381,21 @@ final class ChatModel {
 
     func setSpan(_ newSpan: Span) async {
         guard newSpan != span else { return }
-        span = newSpan
-        offset = 0
+        navigation.span = newSpan
         await reloadRange()
     }
 
     /// ‹ and ›: one day or one week at a time, never before today.
     func move(by step: Int) async {
-        let newOffset = max(0, offset + step)
-        guard newOffset != offset else { return }
-        offset = newOffset
+        guard step > 0 || canGoBack else { return }
+        navigation.move(by: step)
         await reloadRange()
     }
 
     func goToToday() async {
-        guard offset != 0 else { return }
-        offset = 0
+        let previous = range
+        navigation.selectedDay = nil
+        guard range != previous else { return }
         await reloadRange()
     }
 

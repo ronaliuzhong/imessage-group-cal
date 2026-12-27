@@ -13,7 +13,7 @@ on physical phones before checking off the corresponding behavior.
 
 ### Resolve or verify first
 
-- [ ] Restore vertical scrolling in day and week views, including full screen.
+- [x] Restore vertical scrolling in day and week views, including full screen.
   Verify a swipe reaches all 24 hours, a tap picks a time and holding then
   dragging still selects a range.
 - [ ] Compare cold and repeat launches on a faster and slower phone without
@@ -30,7 +30,7 @@ on physical phones before checking off the corresponding behavior.
 - [ ] Keep Cancel visible while proposing or editing, including with the keyboard open.
 - [ ] Explain what the group can see before joining, including that deleting
   the app does not stop sharing. Explain upcoming RSVP removal before leaving.
-- [ ] Increase weekly availability contrast and make exact counts easier to read.
+- [x] Increase weekly availability contrast and make exact counts easier to read.
 - [ ] Add a direct shortcut to Groups above the website calendar.
 - [ ] Offer a share button and copy-link fallback after creating a plan online.
 - [ ] Prepare an App Store button on invite and plan pages. Keep the web
@@ -38,8 +38,12 @@ on physical phones before checking off the corresponding behavior.
 
 ### Larger changes to target before inviting friends
 
-- [ ] Preserve the selected day through day/week switches. Test a round trip
+- [x] Preserve the selected day through day/week switches. Test a round trip
   outside the current week and keep Today as the explicit reset.
+- [ ] **Batch 3** — Restore the calendar’s previous presentation size when
+  exiting a proposal, returning from plan details or cancelling an edit.
+  Avoid redundant compact requests. Preserve the selected date and day/week
+  view where possible. Test each path from both compact and expanded views.
 - [ ] Make time and location changes clear in updated plan bubbles. Verify
   what recipients see in Messages before adding a second alert.
 - [ ] Let members cancel plans and undo from iMessage. Reuse the server's
