@@ -223,6 +223,21 @@ describe.skipIf(!process.env.COUCAL_TEST_DATABASE_URL)("group departures on Post
     expect(await prisma.occurrenceRsvp.count({ where: { planId: id } })).toBe(0);
   });
 
+  it("revokes Undo on departure even after rejoining, only for that group", async () => {
+    const id = await setup();
+    const other = await setup();
+    const first = await cancelPlanFor(owner, id);
+    const secondGroup = await cancelPlanFor(owner, other);
+    if ("error" in first || "error" in secondGroup) throw new Error("Cancellation failed");
+
+    await leaveGroupFor(owner, id);
+    expect(await undoCancelFor(owner, first.undoId)).toHaveProperty("error");
+    await prisma.groupMember.create({ data: { groupId: id, userId: owner } });
+    expect(await undoCancelFor(owner, first.undoId)).toHaveProperty("error");
+    expect((await prisma.plan.findUniqueOrThrow({ where: { id } })).cancelledAt).not.toBeNull();
+    expect(await undoCancelFor(owner, secondGroup.undoId)).toEqual({ ok: true });
+  });
+
   it("does not resurrect departed members' answers through a later cancellation undo", async () => {
     const id = await setup();
     await prisma.occurrenceRsvp.createMany({

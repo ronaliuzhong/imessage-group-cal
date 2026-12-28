@@ -41,6 +41,8 @@ export async function leaveGroupFor(userId: string, groupId: string) {
       return detached;
     }
 
+    // Rejoining must not revive an Undo still open on another device.
+    await tx.cancelUndo.deleteMany({ where: { userId, plan: { groupId } } });
     await tx.rsvp.deleteMany({ where });
     await tx.occurrenceRsvp.deleteMany({ where });
 

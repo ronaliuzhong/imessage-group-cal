@@ -54,11 +54,11 @@ on physical phones before checking off the corresponding behavior.
 
 ### Follow-up work
 
-- [ ] **Native links for web-shared plans (P2).** Explore Universal Links
-  so tapping a shared plan URL opens the same plan and selected date in
-  the installed iPhone app. Keep the web page available when the app
-  can't open the link. Investigate separately whether a link can open
-  the iMessage extension directly.
+- [ ] **Native deep linking for web-created plans (P2).** Explore Universal
+  Links so a plan shared immediately after creation or from its web page
+  opens in the installed iPhone app. Preserve the selected date for recurring
+  plans and keep the web page as a fallback. Investigate separately whether
+  a link can open the iMessage extension directly.
 
 - [ ] **After beta testing: startup performance (Batch 6).** Review reports
   of slow launches. If the delay recurs, compare cold and repeat launches

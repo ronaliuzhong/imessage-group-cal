@@ -62,6 +62,11 @@ export async function cancelPlanFor(userId: string, planId: string, scope: EditS
   const result = await prisma.$transaction(async (tx) => {
     const plan = await editablePlan({ id: planId }, userId, tx);
     if (!plan) return { error: "This plan can't be cancelled." };
+    // A concurrent departure must either revoke this receipt or prevent its creation.
+    const membership = await tx.$queryRaw<{ userId: string }[]>`
+      SELECT "userId" FROM "GroupMember"
+      WHERE "groupId" = ${plan.groupId} AND "userId" = ${userId} FOR KEY SHARE`;
+    if (!membership.length) return { error: "This plan can't be cancelled." };
     const target = resolvePlanScope(plan, scope, occurrence);
     if ("error" in target) return target;
 
@@ -147,8 +152,10 @@ export async function undoCancelFor(userId: string, undoId: string): Promise<{ o
   const planId = await prisma.$transaction(async (tx) => {
     // Read the snapshot after any concurrent departure has finished editing it.
     await tx.$queryRaw`SELECT id FROM "CancelUndo" WHERE id = ${undoId} AND "userId" = ${userId} FOR UPDATE`;
-    const undo = await tx.cancelUndo.findUnique({ where: { id: undoId } });
-    if (!undo || undo.userId !== userId || Date.now() - undo.createdAt.getTime() > UNDO_WINDOW_MS) {
+    const undo = await tx.cancelUndo.findUnique({
+      where: { id: undoId, userId, plan: { group: { members: { some: { userId } } } } },
+    });
+    if (!undo || Date.now() - undo.createdAt.getTime() > UNDO_WINDOW_MS) {
       return null;
     }
     const planId = undo.planId;
