@@ -238,19 +238,19 @@ Implementation has not started.
 
 A group plan invites everyone up front. A public event says “I'm studying
 from 4–8 PM anyway. Ask if you want to join.” Here, **public** means visible
-to people who currently share a Coucal group with the owner. Events stay
+to people who share a group where the owner has sharing enabled. Events stay
 private unless the owner explicitly makes that event public.
 
-### First release (Option A) — All of the owner's current groups
+### First release (Option A) — All groups where the owner shares availability
 
 - Create the event in Coucal. Keep the existing Google Calendar permissions
   and continue to read only free/busy information from personal calendars.
 - Before publishing, make the audience clear, even when starting from a
-  single chat. For example, “Members of all 4 of your Coucal groups can see
-  this event and request to join.”
-- Show the open event on each group's existing calendar, including one-on-one
-  groups. No contact list, separate connections or group picker is needed.
-- Anyone who shares a group with the owner can request to join. The owner
+  single chat. For example, “Members of the 3 groups where you share
+  availability can see this event and request to join.”
+- Show open events on existing group calendars, including one-on-one groups.
+  Skip groups where the owner has paused sharing.
+- Anyone who can see the open event through a group can request to join. The owner
   approves or declines each request. After each approval, the owner decides
   whether to keep the event open or close it across all groups.
 - When closed, the owner and approved participants keep access. Everyone
@@ -259,9 +259,10 @@ private unless the owner explicitly makes that event public.
 
 **How visibility works.** Store the event once with its owner's user ID.
 For a group calendar, verify the viewer belongs to the group, then use
-`GroupMember` to find open events owned by current members. Membership
-changes update the audience automatically. Recheck shared membership on
-the server when someone requests to join. Keep one request per user and
+`GroupMember` to find open events owned by members sharing in that group.
+Membership and sharing changes update the audience automatically. When
+someone requests to join, the server must verify that they still share at
+least one group where the owner shares availability. Keep one request per user and
 event, even when they share several groups with the owner. Edits and
 approvals apply to the same event, with one calendar entry per attendee.
 
@@ -279,7 +280,6 @@ design. Keep event ownership independent of the audience.
   bubble, in a notification, or some combination?
 - Before Option A launches, decide whose names and attendance each group
   can see. Avoid revealing identities across groups by default.
-- How should pausing availability in a group affect public events there?
 
 ## Future feature alongside public events—Pause availability sharing
 
@@ -291,7 +291,12 @@ someone could pause sharing with classmates while still sharing with family.
   availability counts and suggestions so missing data never implies free time.
 - Enforce the pause on the server for both the website and iMessage. Do not
   fetch or return that person's private busy blocks for the paused group.
-- Keep attendance and explicitly shared activities separate from automatic
-  free/busy sharing. Explain what stays visible before the person confirms.
+- Store the setting per membership (for example, `GroupMember.sharingEnabled`).
+  Pausing hides the owner's existing and future public events from that
+  group's calendar and prevents requests through that group. Explain this
+  before confirmation. Existing RSVPs and approved participation stay intact.
+- Test overlapping groups. If two people share Family and Roommates and the
+  owner pauses Family, the other person can still see the event and request
+  to join through Roommates. Pausing both removes that access.
 - Decide whether to offer timed pauses alongside manual resume. Test two
   groups with different settings and verify that resuming restores visibility.
