@@ -87,6 +87,7 @@ private struct SignedInView: View {
     /// Returns an error message if deleting didn't work.
     let onDeleteAccount: () async -> String?
 
+    @State private var messagesUnavailable = false
     @State private var confirmingDelete = false
     @State private var deleteError: String?
     @Environment(\.openURL) private var openURL
@@ -95,10 +96,9 @@ private struct SignedInView: View {
         List {
             // Coucal lives in Messages; this app is mostly the way in.
             Section("Use Coucal in Messages") {
-                HowToStep(number: 1, text: "Open a group chat (or a chat with one friend) in Messages.")
-                HowToStep(number: 2, text: "Tap + next to the text box, then Coucal (under More if you don't see it).")
-                HowToStep(number: 3, text: "Start Coucal in the chat and send the invite. Friends join by tapping it.")
-                HowToStep(number: 4, text: "See when everyone's free, then tap or hold-and-drag on the calendar to propose a plan.")
+                HowToStep(number: 1, text: "Open an existing iMessage conversation with a friend or group.")
+                HowToStep(number: 2, text: "Tap + beside the message field to see your iMessage apps.")
+                HowToStep(number: 3, text: "Choose Coucal. Scroll down or tap More if you don’t see it.")
                 Button {
                     openMessages()
                 } label: {
@@ -128,6 +128,11 @@ private struct SignedInView: View {
                 Button("Delete account", role: .destructive) { confirmingDelete = true }
             }
         }
+        .alert("Open Messages manually", isPresented: $messagesUnavailable) {
+            Button("OK") {}
+        } message: {
+            Text("Open an existing conversation, tap + and choose Coucal.")
+        }
         .confirmationDialog("Delete your Coucal account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
             Button("Delete account", role: .destructive) {
                 Task { deleteError = await onDeleteAccount() }
@@ -142,11 +147,10 @@ private struct SignedInView: View {
         }
     }
 
-    /// Apps can't open the Coucal panel inside a chat, so this goes to
-    /// Messages' chat list, or a new message if that doesn't work.
+    // sms: can open a blank composer. It cannot request the conversation list.
     private func openMessages() {
-        openURL(URL(string: "messages://")!) { opened in
-            if !opened { openURL(URL(string: "sms:")!) }
+        openURL(URL(string: "sms:")!) { accepted in
+            if !accepted { messagesUnavailable = true }
         }
     }
 }

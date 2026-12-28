@@ -83,6 +83,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         />
       )}
 
+      <Link href="/#groups" className="-mb-2 self-start text-sm font-medium text-secondary hover:text-ink">
+        ← Your groups
+      </Link>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold">

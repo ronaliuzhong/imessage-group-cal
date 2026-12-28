@@ -21,7 +21,24 @@ struct MessagesRootView: View {
                 Task { await model.activateAgain() }
             }
         case .signedIn:
-            chatScreen
+            VStack(spacing: 0) {
+                if let error = model.updateError, showsUpdateFallback {
+                    VStack(spacing: 4) {
+                        Text(error).font(.footnote)
+                        Button("Add update to message") { Task { await model.shareUpdate() } }
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(8)
+                }
+                chatScreen
+            }
+        }
+    }
+
+    private var showsUpdateFallback: Bool {
+        switch model.screen {
+        case .plan, .cancelled: true
+        default: false
         }
     }
 
@@ -38,6 +55,18 @@ struct MessagesRootView: View {
                 onStart: { model.beginStart() },
                 onLink: { group in Task { await model.link(to: group) } }
             )
+        case .reviewInvite(let code):
+            ScrollView {
+                VStack(spacing: 12) {
+                    Text("Join this Coucal group?").font(.headline)
+                    SharingNotice()
+                    Button("Join group") { Task { await model.confirmInvite(code) } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Not now") { Task { await model.load() } }
+                }
+                .padding()
+                .frame(maxWidth: .infinity)
+            }
         case .naming:
             NameGroupForm(
                 onStart: { name in Task { await model.startGroup(named: name) } },
@@ -49,7 +78,7 @@ struct MessagesRootView: View {
                 participantCount: model.participantCount,
                 span: model.span,
                 range: model.range,
-                canGoBack: model.offset > 0,
+                canGoBack: model.canGoBack,
                 isChangingRange: model.isChangingRange,
                 onSpan: { span in Task { await model.setSpan(span) } },
                 onMove: { step in Task { await model.move(by: step) } },
@@ -58,6 +87,7 @@ struct MessagesRootView: View {
                 onRefresh: { Task { await model.load() } },
                 onPropose: { start, minutes in model.beginProposal(at: start, minutes: minutes) },
                 onOpenPlan: { code, date in Task { await model.openPlan(shareCode: code, date: date) } },
+                onLeave: { Task { await model.leaveGroup(availability.group.id) } },
                 onSignOut: { Task { await model.auth.signOut() } },
                 onDeleteAccount: { await model.auth.deleteAccount() }
             )
@@ -69,6 +99,13 @@ struct MessagesRootView: View {
                 onSend: { draft, _ in Task { await model.sendProposal(draft) } },
                 onCancel: { model.cancelProposal() }
             )
+        case .unavailableDate:
+            VStack(spacing: 12) {
+                Text("This date has changed or been cancelled.")
+                Button("Back to calendar") { Task { await model.backToCalendar() } }
+            }
+            .multilineTextAlignment(.center)
+            .padding()
         case .plan(let plan):
             PlanView(
                 plan: plan,
@@ -76,14 +113,21 @@ struct MessagesRootView: View {
                 onAnswer: { response, justThisDate in Task { await model.answer(response, justThisDate: justThisDate) } },
                 onBack: { Task { await model.backToCalendar() } },
                 onEdit: { model.beginEdit() },
+                onCancelPlan: { scope in Task { await model.cancelPlan(scope: scope) } },
                 onOpenURL: { model.openURL($0) },
                 onSetColor: { color in Task { await model.setPlanColor(color) } }
+            )
+        case .cancelled(let plan, let scope, let receipt, let error):
+            CancellationView(
+                title: plan.title, scope: scope, expiresAt: receipt.expiresAt, error: error,
+                onUndo: { Task { await model.undoCancellation() } },
+                onBack: { Task { await model.backToCalendar() } }
             )
         case .editing(let plan):
             ProposeForm(
                 heading: "Edit plan",
                 submitLabel: "Save",
-                footnote: "Everyone who's going gets the change in their Google Calendar.",
+                footnote: "Saving updates Google Calendar and sends an update to this chat.",
                 initialTitle: plan.title,
                 initialLocation: plan.location ?? "",
                 initialStart: plan.start,
@@ -135,6 +179,15 @@ private struct SignInPanel: View {
     }
 }
 
+private struct SharingNotice: View {
+    var body: some View {
+        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Deleting the app doesn’t stop sharing. To stop, open the calendar’s ••• menu and choose Leave group.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
+    }
+}
+
 private struct StartPanel: View {
     let isOneOnOne: Bool
     let existingGroups: [GroupListItem]
@@ -147,16 +200,10 @@ private struct StartPanel: View {
             VStack(spacing: 12) {
                 Text(isOneOnOne ? "See when you're both free" : "See when this chat is free")
                     .font(.headline)
-                Text(isOneOnOne
-                    ? "Start Coucal here and send an invite. Once they tap it, you'll both see each other's free/busy times."
-                    : "Start Coucal here and send an invite. Everyone who joins shares their free/busy times with the chat.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
                 Button("Start Coucal in this chat", action: onStart)
                     .buttonStyle(.borderedProminent)
 
-                Text("Already started? Tap the Coucal invite in this chat to join.")
+                Text("Already invited? Tap the invite in this chat.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -203,31 +250,31 @@ private struct StartPanel: View {
 private struct NameGroupForm: View {
     let onStart: (String) -> Void
     let onCancel: () -> Void
-    // Messages doesn't tell us the chat's name, so ask, with a default that
-    // makes skipping one tap.
-    @State private var name = "Group chat"
+    @State private var name = ""
     @FocusState private var focused: Bool
 
-    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var groupName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? "Group chat" : trimmed
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Name this group")
                 .font(.title3.bold())
-            Text("Shown on the Coucal website, to tell your groups apart.")
+            Text("Leave blank to use “Group chat”. Members see this name on coucal.app.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            TextField("Roommates", text: $name)
+            TextField("Group Chat Name", text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused)
                 .submitLabel(.done)
-                .onSubmit { if !trimmed.isEmpty { onStart(trimmed) } }
+                .onSubmit { onStart(groupName) }
             HStack {
                 Button("Cancel", action: onCancel)
                 Spacer()
-                Button("Start and send invite") { onStart(trimmed) }
+                Button("Start and send invite") { onStart(groupName) }
                     .buttonStyle(.borderedProminent)
-                    .disabled(trimmed.isEmpty)
             }
             Spacer()
         }

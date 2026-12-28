@@ -13,12 +13,11 @@ on physical phones before checking off the corresponding behavior.
 
 ### Resolve or verify first
 
-- [ ] Restore vertical scrolling in day and week views, including full screen.
+- [x] Restore vertical scrolling in day and week views, including full screen.
   Verify a swipe reaches all 24 hours, a tap picks a time and holding then
   dragging still selects a range.
-- [ ] Compare cold and repeat launches on a faster and slower phone without
-  Xcode attached. Investigate any blank or stuck extension separately from
-  slow calendar loading.
+- [ ] Open and reopen Coucal in Messages without Xcode attached. Investigate
+  a reproducibly blank or stuck extension before beta.
 - [ ] Confirm web cancellation, undo, restored RSVPs and eventual removal
   from both participants' Google calendars after a final cancellation.
 
@@ -30,7 +29,7 @@ on physical phones before checking off the corresponding behavior.
 - [ ] Keep Cancel visible while proposing or editing, including with the keyboard open.
 - [ ] Explain what the group can see before joining, including that deleting
   the app does not stop sharing. Explain upcoming RSVP removal before leaving.
-- [ ] Increase weekly availability contrast and make exact counts easier to read.
+- [x] Increase weekly availability contrast and make exact counts easier to read.
 - [ ] Add a direct shortcut to Groups above the website calendar.
 - [ ] Offer a share button and copy-link fallback after creating a plan online.
 - [ ] Prepare an App Store button on invite and plan pages. Keep the web
@@ -38,20 +37,43 @@ on physical phones before checking off the corresponding behavior.
 
 ### Larger changes to target before inviting friends
 
-- [ ] Preserve the selected day through day/week switches. Test a round trip
+- [x] Preserve the selected day through day/week switches. Test a round trip
   outside the current week and keep Today as the explicit reset.
+- [ ] **Batch 3**—Restore the calendar’s previous presentation size when
+  cancelling a proposal, returning from plan details or cancelling an edit.
+  Avoid redundant compact requests. Preserve the selected date and day/week
+  view where possible. Creating a plan should shrink the extension for sending.
 - [ ] Make time and location changes clear in updated plan bubbles. Verify
   what recipients see in Messages before adding a second alert.
 - [ ] Let members cancel plans and undo from iMessage. Reuse the server's
   permission and recurrence rules. Test single, following and all dates.
 - [ ] Let members leave from iMessage with confirmation. Clear the local
   chat association and verify reopening the chat does not silently rejoin.
+  Add a note beside Leave group in Batch 4. “Deleting Coucal doesn’t leave
+  the group. Leave here to stop sharing your availability.”
 
 ### Follow-up work
 
+- [ ] **Native deep linking for web-created plans (P2).** Explore Universal
+  Links so a plan shared immediately after creation or from its web page
+  opens in the installed iPhone app. Preserve the selected date for recurring
+  plans and keep the web page as a fallback. Investigate separately whether
+  a link can open the iMessage extension directly.
+
+- [ ] **After beta testing: startup performance (Batch 6).** Review reports
+  of slow launches. If the delay recurs, compare cold and repeat launches
+  across devices and time the first visible screen and usable calendar separately.
+
+- [ ] **Open Messages onboarding.** Keep the button during beta. On a physical
+  iPhone it opened a blank message composer. Observe whether first-time users
+  can dismiss it, find an existing chat and open Coucal without help. Record
+  where they hesitate or need guidance, then revisit the button and instructions.
 - [ ] Check first-time invitation behavior on a phone without Coucal once
   the App Store listing is reachable.
-- [ ] Explore quieter group RSVPs while retaining one-to-one confirmations.
+- [ ] Verify silent RSVPs on multiple iPhones once available. Batch 3 manual
+  testing is currently in Xcode simulators. Both chat sizes are silent today.
+  Decide whether one-to-one chats should notify the other person on RSVP
+  while larger groups remain silent.
 - [ ] Let people select several dates when responding to a recurring plan.
 - [ ] Evaluate frequently used group shortcuts, swipe dismissal, the bird
   icon, Outlook demand and whether email notifications are useful.
@@ -117,8 +139,10 @@ Phase 2 the extension replaces this:
 
 - Proposing a plan drops an interactive bubble into the chat; people answer
   Going / Can't make it right in the bubble.
-- The bubble also works as the invite: using it puts you in that chat's
-  group, so there's no separate invite link.
+- An invite bubble checks current memberships on the server because a saved
+  chat association can outlive membership. Existing members go straight to
+  the calendar. Everyone else reviews what they’ll share and taps Join group.
+  Opening a plan or dismissing an invite does not grant membership.
 - Each bubble carries a web link behind it. Anyone without the app
   (including Android) gets that link, which opens today's plan and join
   pages. So those pages stay, as the fallback.
@@ -178,8 +202,8 @@ production status covers them too.
    likely approach is signing in inside the minimal home-screen app and
    sharing the login with the extension through the App Group.
 3. **Extension:** compact view (glance, "Waiting for...", Propose), expanded
-   view (week calendar, plan details), interactive bubble that updates in
-   place on RSVP, thread = group via the bubble, and a web fallback link.
+   view (week calendar, plan details), interactive bubble that opens
+   current attendance, thread = group via the bubble, and a web fallback link.
 4. **Testing:** simulator → own iPhone → TestFlight.
 
 ## Google access

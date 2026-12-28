@@ -20,6 +20,7 @@ struct GlanceView: View {
     let onPropose: (Date?, Int?) -> Void
     /// Tapping a plan (on the calendar or in "Upcoming plans").
     let onOpenPlan: (_ shareCode: String, _ date: Date) -> Void
+    let onLeave: () -> Void
     let onSignOut: () -> Void
     /// Returns an error message if deleting didn't work.
     let onDeleteAccount: () async -> String?
@@ -36,7 +37,7 @@ struct GlanceView: View {
                     calendarHeight: min(max(panel.size.height - 150, 160), 460),
                     onSpan: onSpan, onMove: onMove, onToday: onToday, onInvite: onInvite, onRefresh: onRefresh,
                     onPropose: onPropose, onOpenPlan: onOpenPlan,
-                    onSignOut: onSignOut, onDeleteAccount: onDeleteAccount
+                    onLeave: onLeave, onSignOut: onSignOut, onDeleteAccount: onDeleteAccount
                 )
             }
         }
@@ -60,9 +61,20 @@ struct GlanceContent: View {
     let onRefresh: () -> Void
     let onPropose: (Date?, Int?) -> Void
     let onOpenPlan: (_ shareCode: String, _ date: Date) -> Void
+    let onLeave: () -> Void
     let onSignOut: () -> Void
     /// Returns an error message if deleting didn't work.
     let onDeleteAccount: () async -> String?
+
+    @State private var confirmingLeave = false
+    private var lastMember: Bool { availability.members.count == 1 }
+
+    private var leaveExplanation: String {
+        let consequence = lastMember
+            ? "You’re the last member. This permanently deletes the group and its plans."
+            : "Rejoining won’t restore your RSVPs. The group is deleted when the last member leaves."
+        return "Deleting Coucal alone won’t stop sharing. Leaving stops sharing your availability and removes your upcoming RSVPs and synced Google Calendar events. \(consequence)"
+    }
 
     @State private var confirmingDelete = false
     @State private var deleteError: String?
@@ -78,12 +90,20 @@ struct GlanceContent: View {
                 }
                 .accessibilityLabel("Refresh")
                 Menu {
+                    Button("Leave group…", role: .destructive) { confirmingLeave = true }
+                    Divider()
                     Button("Sign out", action: onSignOut)
                     Button("Delete account…", role: .destructive) { confirmingDelete = true }
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
-                .accessibilityLabel("Account")
+                .accessibilityLabel("Group and account options")
+            }
+            .confirmationDialog("Leave “\(availability.group.name)”?", isPresented: $confirmingLeave, titleVisibility: .visible) {
+                Button(lastMember ? "Leave and delete group" : "Leave group", role: .destructive, action: onLeave)
+                Button("Stay in group", role: .cancel) {}
+            } message: {
+                Text(leaveExplanation)
             }
             .confirmationDialog("Delete your Coucal account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
                 Button("Delete account", role: .destructive) {
@@ -311,7 +331,7 @@ private struct RangeNavigator: View {
                 .accessibilityLabel(span == .day ? "Next day" : "Next week")
             if isLoading { ProgressView().controlSize(.small) }
             Spacer()
-            if canGoBack {
+            if canGoBack || span == .week {
                 Button("Today", action: onToday).font(.subheadline)
             }
         }
@@ -357,7 +377,8 @@ private struct OverlapGrid: View {
         let range: ClosedRange<Int>
     }
 
-    @GestureState private var dragging: DragPick?
+    @State private var dragging: DragPick?
+    @State private var holdStart: CGPoint?
     /// Width of the day columns, to tell which day a touch is on.
     @State private var columnsWidth: CGFloat = 0
     /// When a hold-and-drag last finished: lifting the finger after holding
@@ -420,13 +441,11 @@ private struct OverlapGrid: View {
                                   let (day, minute) = locate(location) else { return }
                             onTapTime(CalendarPick.tapTime(day: days[day], minute: minute))
                         }
-                        .simultaneousGesture(pickGesture)
+                        .gesture(CalendarHold(action: handleHold))
                     }
                     .frame(height: 24 * hourHeight)
                 }
                 .frame(height: viewportHeight)
-                // Hold still while a range is being dragged.
-                .scrollDisabled(dragging != nil)
                 .sensoryFeedback(.selection, trigger: dragging != nil)
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.2)))
                 .onAppear { proxy.scrollTo(openingHour, anchor: .top) }
@@ -460,25 +479,24 @@ private struct OverlapGrid: View {
         }
     }
 
-    /// Holding (about half a second) then dragging picks a range; a quick tap
-    /// (handled separately) picks a time. A quick swipe still scrolls, since
-    /// the hold fails as soon as the finger moves.
-    private var pickGesture: some Gesture {
-        LongPressGesture(minimumDuration: 0.45)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .updating($dragging) { value, state, _ in
-                if case .second(true, let drag?) = value {
-                    state = pick(from: drag.startLocation, to: drag.location)
-                }
+    private func handleHold(_ state: UIGestureRecognizer.State, _ point: CGPoint) {
+        switch state {
+        case .began:
+            holdStart = point
+            dragging = pick(from: point, to: point)
+        case .changed:
+            if let holdStart { dragging = pick(from: holdStart, to: point) }
+        default:
+            defer {
+                dragging = nil
+                holdStart = nil
             }
-            .onEnded { value in
-                guard case .second(true, let drag?) = value,
-                      let picked = pick(from: drag.startLocation, to: drag.location)
-                else { return }
-                lastPickAt = .now
-                let (start, end) = CalendarPick.dates(day: days[picked.day], range: picked.range)
-                onPickRange(start, end)
-            }
+            guard state == .ended, let holdStart,
+                  let picked = pick(from: holdStart, to: point) else { return }
+            lastPickAt = .now
+            let (start, end) = CalendarPick.dates(day: days[picked.day], range: picked.range)
+            onPickRange(start, end)
+        }
     }
 
     /// Which day column a point is on, and how many minutes into that day.
@@ -669,9 +687,12 @@ private struct DayColumn: View {
     }
 
     /// Busy time is drawn as blocks, like events in Google Calendar: the more
-    /// people busy, the darker. Empty space means everyone's free.
+    /// people busy, the stronger the contrast. Empty space means everyone's free.
     static func busyColor(busy: Int, of total: Int) -> Color {
-        busy >= total ? Color(uiColor: .systemGray) : Color(uiColor: .systemGray).opacity(0.2 + 0.4 * Double(busy) / Double(total))
+        guard total > 0, busy > 0 else { return .clear }
+        if busy >= total { return Color.primary.opacity(0.84) }
+        let fraction = Double(busy - 1) / Double(max(1, total - 2))
+        return Color.primary.opacity(0.10 + 0.30 * fraction)
     }
 
     @ViewBuilder
@@ -681,19 +702,20 @@ private struct DayColumn: View {
         let height = y(min(segment.end, end), from: top) - blockTop
         if total > 0, busy > 0 {
             let everyone = busy >= total
-            // White text on the dark "everyone busy" block, except where the
+            // Invert the label on the "everyone busy" block, except where the
             // label sits in the faded past, which would make it unreadable.
-            let whiteText = everyone && max(segment.start, top) >= .now
+            let inverted = everyone && max(segment.start, top) >= .now
             RoundedRectangle(cornerRadius: compact ? 4 : 6)
                 .fill(Self.busyColor(busy: busy, of: total))
                 .overlay(alignment: .topLeading) {
-                    if height >= 16 {
+                    if height >= (compact ? 15 : 16) {
                         Text(label(for: segment, everyone: everyone))
-                            .font((compact ? Font.caption2 : Font.caption).weight(everyone ? .semibold : .regular))
-                            .foregroundStyle(whiteText ? Color.white : Color.primary)
-                            .lineLimit(2)
+                            .font((compact ? Font.caption2 : Font.caption).weight(compact || everyone ? .semibold : .regular))
+                            .foregroundStyle(inverted ? Color(uiColor: .systemBackground) : Color.primary)
+                            .lineLimit(compact ? 1 : 2)
+                            .minimumScaleFactor(compact ? 0.75 : 1)
                             .padding(.horizontal, compact ? 2 : 6)
-                            .padding(.top, 2)
+                            .padding(.top, compact ? 0 : 2)
                     }
                 }
                 .padding(.horizontal, 1)
@@ -706,9 +728,10 @@ private struct DayColumn: View {
     /// The day view has room to say who's busy ("Sam & Alex busy"); the
     /// narrow week columns show a count ("2 busy").
     private func label(for segment: Availability.Segment, everyone: Bool) -> String {
-        if everyone { return total == 1 ? "Busy" : (compact ? "All busy" : "Everyone busy") }
+        if compact { return "\(segment.busyMemberIds.count) busy" }
+        if everyone { return total == 1 ? "Busy" : "Everyone busy" }
         let busy = segment.busyMemberIds
-        if compact || busy.count > 2 { return "\(busy.count) busy" }
+        if busy.count > 2 { return "\(busy.count) busy" }
         let names = busy.map { id in
             let member = availability.members.first { $0.id == id }
             return member?.isYou == true ? "You" : (member?.name ?? "Someone")
@@ -757,3 +780,20 @@ enum PersonLanes {
     }
 }
 
+
+/// One recognizer tracks the entire hold. Moving before it begins lets the
+/// scroll view win. Once recognized, the hold owns the drag until release.
+private struct CalendarHold: UIGestureRecognizerRepresentable {
+    let action: (UIGestureRecognizer.State, CGPoint) -> Void
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let hold = UILongPressGestureRecognizer()
+        hold.minimumPressDuration = 0.45
+        hold.allowableMovement = 8
+        return hold
+    }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UILongPressGestureRecognizer, context: Context) {
+        action(recognizer.state, context.converter.location(in: .local))
+    }
+}

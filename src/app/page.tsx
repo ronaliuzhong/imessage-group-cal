@@ -56,7 +56,17 @@ export default async function Home({ searchParams }: PageProps<"/">) {
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <section className="flex flex-col gap-3">
-          <h1 className="text-2xl font-semibold">Your week</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold">Your week</h1>
+            {/* On wider screens the group list is already beside the calendar. */}
+            <a
+              href="#groups"
+              className="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium hover:bg-muted lg:hidden"
+            >
+              Groups
+              <span aria-hidden="true" className="text-accent">↓</span>
+            </a>
+          </div>
           {me.busy && missing.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning-fill px-4 py-3 text-sm">
               <div>
@@ -85,7 +95,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         </section>
 
         <aside className="flex flex-col gap-4">
-          <h2 className="text-lg font-medium">Your groups</h2>
+          <h2 id="groups" tabIndex={-1} className="scroll-mt-4 text-lg font-medium">Your groups</h2>
           {memberships.length === 0 ? (
             <p className="text-sm text-secondary">
               No groups yet. Create one, then text the invite link to your friends.
@@ -118,7 +128,7 @@ export default async function Home({ searchParams }: PageProps<"/">) {
               name="name"
               required
               maxLength={60}
-              placeholder="Roommates"
+              placeholder="Group Chat Name"
               className="rounded-md border border-line bg-surface px-3 py-2"
             />
             <ColorPicker name="color" />

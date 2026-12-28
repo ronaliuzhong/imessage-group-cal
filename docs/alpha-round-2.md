@@ -1,0 +1,40 @@
+# Coucal v1.0 · Alpha round 2
+
+Candidate branch `pre-beta-improvements` through `e9c333f`. This is a test plan. Check boxes only after observing the result on the candidate build.
+
+| Batch | Commit | Evidence reported so far |
+|---|---|---|
+| Calendar | 4c5713c | Device checks passed for scrolling, gestures, date preservation and contrast. |
+| Onboarding and privacy | 3a48142 | Partial device checks. Observe someone new to Coucal. |
+| Plan management | 3918edc | Automated and simulator checks. Recipient behavior and Google sync remain open. |
+| Group management | a8564a8 | Preliminary simulator checks for leaving and deleting a group. |
+| Website | e9c333f | Build, automated and simulated sharing checks. Test in iPhone Safari. |
+
+## Setup
+
+Record iOS versions, device models, build number, install method and deployed backend revision. Use two or three separate accounts, a disposable group and clearly named test plans. Keep an unrelated group for comparison. Confirm the backend serving the phones includes the new membership, join, cancellation and undo routes. A local commit alone does not update coucal.app.
+
+## Device session before inviting friends
+
+- [ ] Install on a phone with Messages closed and reopen twice without Xcode. Check the extension appears and loads. Repeat with Messages open on another device.
+- [ ] Have a new user sign in, find Coucal and join via an invite without coaching. Observe the empty composer. Verify declining the invitation leaves them outside the group until they explicitly confirm.
+- [ ] Check overlapping busy times against Google. Verify group members cannot see personal titles, notes or locations. Recheck day/week switching, scrolling and long press.
+- [ ] Propose dinner. Confirm the extension shrinks for sending and the organizer gets exactly one Google event. Test exiting details, proposals and edits from both presentation sizes, including with the keyboard visible.
+- [ ] Have a recipient accept, decline and accept again. Check calendar event counts of 1, 0, 1. Verify no RSVP alert or extra bubble in group and one-to-one chats. Reopen an older bubble to see current attendance.
+- [ ] Change time and location. On the recipient phone, record the actual alert and bubble text. Check that Google reflects the new details without duplicates.
+- [ ] Cancel with two attendees. Check both calendars and the recipient's message. Undo within two minutes and verify attendance, restoration message and one event per attendee. Repeat without undo and check removal after expiry. Check the web flow too.
+- [ ] Use separate disposable recurring series to cancel one date, this and following, and all dates. Verify affected and unaffected dates on both calendars.
+- [ ] Leave from iMessage. Confirm sharing stops, upcoming responses and events disappear for the departing member, and other members and unrelated groups are unaffected. Reopen the chat without tapping an invite and confirm no automatic rejoin. Check the deletion warning before the last member leaves the disposable group.
+- [ ] In Safari find Groups, create and share a plan through Messages, copy the link and check a specific recurring date. Verify web fallback on a device without Coucal. Keep the store prompt hidden until the listing is live.
+
+## Internal TestFlight before external invitations
+
+- [ ] Repeat extension discovery and launch on a fresh TestFlight install. Test updating an existing install when a second build is available. Record any untested case.
+- [ ] If the extension disappears or goes blank, capture device logs, time, install method and Messages state before restarting Messages. Two simulator failures showed PlugInKit Code 4, UUID not found. The physical-device cause is unknown.
+- [ ] Retest sign-in, group sharing, an RSVP and cancellation against the deployed backend.
+
+Hold external invitations for repeatable launch failures, unintended sharing, lost data or incorrect calendar changes. Google deletion is best-effort without durable retries. Record any missed cleanup even if a later refresh succeeds.
+
+## Beta feedback and follow-up
+
+Ask whether the Open Messages button helped, whether one-to-one RSVPs should notify, and whether sharing routines feels comfortable. Keep performance profiling, native deep links, multi-date responses, durable calendar cleanup and per-group privacy controls on the follow-up list. See [roadmap](../ROADMAP.md) and [first family session](family-regression-2026-12-25.md).

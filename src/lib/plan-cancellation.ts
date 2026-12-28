@@ -1,3 +1,4 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { editablePlan, type EditablePlan } from "@/lib/plans";
 import { deleteDetachedEvents, syncPlanForEveryone } from "@/lib/calendar-sync";
 import { prisma } from "@/lib/db";
@@ -55,10 +56,17 @@ const restoreException = (planId: string, e: SavedException) => ({
 
 // Cancels a plan, or for repeating plans just this date / this date and
 // every later one. Takes it off everyone's Google Calendar. Any member can.
-export async function cancelPlanFor(userId: string, planId: string, scope: EditScope = "all", occurrence?: string | null) {
+export async function cancelPlanFor(userId: string, planId: string, scope: EditScope = "all", occurrence?: string | null): Promise<
+  { error: string } | { groupId: string; undoId: string; expiresAt: Date }
+> {
   const result = await prisma.$transaction(async (tx) => {
     const plan = await editablePlan({ id: planId }, userId, tx);
     if (!plan) return { error: "This plan can't be cancelled." };
+    // A concurrent departure must either revoke this receipt or prevent its creation.
+    const membership = await tx.$queryRaw<{ userId: string }[]>`
+      SELECT "userId" FROM "GroupMember"
+      WHERE "groupId" = ${plan.groupId} AND "userId" = ${userId} FOR KEY SHARE`;
+    if (!membership.length) return { error: "This plan can't be cancelled." };
     const target = resolvePlanScope(plan, scope, occurrence);
     if ("error" in target) return target;
 
@@ -107,20 +115,47 @@ export async function cancelPlanFor(userId: string, planId: string, scope: EditS
     // Clear out old undo records while we're here, then save this one.
     await tx.cancelUndo.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - UNDO_WINDOW_MS) } } });
     const undo = await tx.cancelUndo.create({ data: { planId: plan.id, userId, snapshot } });
-    return { groupId: plan.groupId, undoId: undo.id, dropped };
+    return { groupId: plan.groupId, undoId: undo.id, expiresAt: new Date(undo.createdAt.getTime() + UNDO_WINDOW_MS), dropped };
   });
   if ("error" in result) return result;
   await deleteDetachedEvents(result.dropped);
   await syncPlanForEveryone(planId);
-  return { groupId: result.groupId, undoId: result.undoId };
+  return { groupId: result.groupId, undoId: result.undoId, expiresAt: result.expiresAt };
+}
+
+// Leaving during the undo window must also clear answers that an undo
+// could bring back. A shortened series can look entirely in the past even
+// though the saved series still has upcoming dates.
+export async function removeDepartingAnswers(tx: Prisma.TransactionClient, groupId: string, userId: string) {
+  const since = new Date(Date.now() - UNDO_WINDOW_MS);
+  const undos = await tx.$queryRaw<{ id: string; planId: string; snapshot: CancelSnapshot }[]>`
+    SELECT u.id, u."planId", u.snapshot FROM "CancelUndo" u
+    JOIN "Plan" p ON p.id = u."planId"
+    WHERE p."groupId" = ${groupId} AND u."createdAt" >= ${since}
+    FOR UPDATE OF u`;
+  const restorable: string[] = [];
+  for (const { id, planId, snapshot } of undos) {
+    if (snapshot.scope !== "following") continue;
+    if (snapshot.seriesEnd && new Date(snapshot.seriesEnd) <= new Date()) continue;
+    restorable.push(planId);
+    const dateRsvps = snapshot.dateRsvps.filter((r) => r.userId !== userId);
+    if (dateRsvps.length !== snapshot.dateRsvps.length) {
+      await tx.cancelUndo.update({ where: { id }, data: { snapshot: { ...snapshot, dateRsvps } } });
+    }
+  }
+  return restorable;
 }
 
 // Puts back whatever a cancellation changed, and re-adds it to everyone's
 // Google Calendar. Only the person who cancelled, and only shortly after.
 export async function undoCancelFor(userId: string, undoId: string): Promise<{ ok: true } | { error: string }> {
   const planId = await prisma.$transaction(async (tx) => {
-    const undo = await tx.cancelUndo.findUnique({ where: { id: undoId } });
-    if (!undo || undo.userId !== userId || Date.now() - undo.createdAt.getTime() > UNDO_WINDOW_MS) {
+    // Read the snapshot after any concurrent departure has finished editing it.
+    await tx.$queryRaw`SELECT id FROM "CancelUndo" WHERE id = ${undoId} AND "userId" = ${userId} FOR UPDATE`;
+    const undo = await tx.cancelUndo.findUnique({
+      where: { id: undoId, userId, plan: { group: { members: { some: { userId } } } } },
+    });
+    if (!undo || Date.now() - undo.createdAt.getTime() > UNDO_WINDOW_MS) {
       return null;
     }
     const planId = undo.planId;
