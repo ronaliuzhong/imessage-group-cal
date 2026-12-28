@@ -233,43 +233,53 @@ Audience).
 
 ## Future idea: public events (from inSession)
 
-Added 2026-11-16. Rollout planned, implementation not started.
+Added 2026-11-16. Sharing plan revised 2026-12-28. Planned for after v1.
+Implementation has not started.
 
 A group plan invites everyone up front. A public event says “I'm studying
 from 4–8 PM anyway. Ask if you want to join.” Here, **public** means visible
-only to groups the owner chooses. Everything else stays private by default.
+to people who currently share a Coucal group with the owner. Events stay
+private unless the owner explicitly makes that event public.
 
-### First release (Option A)—Share with one group
+### First release (Option A) — All of the owner's current groups
 
-- Create the event in Coucal. When starting from a group chat, select that
-  group automatically. Keep the existing Google Calendar permissions and
-  continue to read only free/busy information from personal calendars.
-- Group members can see the activity and ask to join. The owner approves or
-  declines each request.
-- While the event is open, others in the group can see who's going and ask
-  to join. When it closes, the owner and approved participants keep access.
-  Everyone else goes back to seeing only “busy” and can no longer request
-  to join.
+- Create the event in Coucal. Keep the existing Google Calendar permissions
+  and continue to read only free/busy information from personal calendars.
+- Before publishing, make the audience clear, even when starting from a
+  single chat. For example, “Members of all 4 of your Coucal groups can see
+  this event and request to join.”
+- Show the open event on each group's existing calendar, including one-on-one
+  groups. No contact list, separate connections or group picker is needed.
+- Anyone who shares a group with the owner can request to join. The owner
+  approves or declines each request. After each approval, the owner decides
+  whether to keep the event open or close it across all groups.
+- When closed, the owner and approved participants keep access. Everyone
+  else who can see the owner's availability sees only “busy” and cannot
+  request to join.
 
-**Design for Option B from day one.** The person who creates the event owns
-it. Store which groups can see it separately from ownership. Limit sharing
-to one group in the first release so nobody has to manage multiple audiences.
+**How visibility works.** Store the event once with its owner's user ID.
+For a group calendar, verify the viewer belongs to the group, then use
+`GroupMember` to find open events owned by current members. Membership
+changes update the audience automatically. Recheck shared membership on
+the server when someone requests to join. Keep one request per user and
+event, even when they share several groups with the owner. Edits and
+approvals apply to the same event, with one calendar entry per attendee.
 
-### Later (Option B)—Share one event with multiple groups
+### Later (Option B) — Select specific groups
 
-Let the owner share the same activity with several groups, such as roommates
-and college friends. Keep one event, one set of requests and participants,
-and one calendar entry per attendee. A location change or decision to close
-the event applies across all groups.
+Explore letting the owner limit an event to selected groups. Test how to
+make that choice convenient and easy to understand before settling on a
+design. Keep event ownership independent of the audience.
 
 ### Open questions
 
-- Before launch, should a requester be able to suggest closing the event
-  after approval? Who makes the final decision?
+- Should a requester be able to suggest closing the event after approval?
+  The owner has the final say.
 - Where should requests and approvals appear—in Coucal, in a group chat
   bubble, in a notification, or some combination?
-- Before enabling multiple groups, decide whose names and attendance each
-  group can see. Avoid revealing identities across groups by default.
+- Before Option A launches, decide whose names and attendance each group
+  can see. Avoid revealing identities across groups by default.
+- How should pausing availability in a group affect public events there?
 
 ## Future feature alongside public events—Pause availability sharing
 
