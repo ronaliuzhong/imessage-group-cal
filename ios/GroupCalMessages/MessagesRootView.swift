@@ -212,21 +212,26 @@ private struct StartPanel: View {
             VStack(spacing: 12) {
                 Text(isOneOnOne ? "See when you're both free" : "See when this chat is free")
                     .font(.headline)
-                Button("Start Coucal in this chat", action: onStart)
-                    .buttonStyle(.borderedProminent)
+                Button(action: onStart) {
+                    Text("Start Coucal in this chat").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+
+                if !existingGroups.isEmpty && !showingGroups {
+                    Button { showingGroups = true } label: {
+                        Label("Link to an existing group", systemImage: "link")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                }
 
                 Text("Already invited? Tap the invite in this chat.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
 
-                // Coucal can't tell a brand-new chat from one it doesn't
-                // recognize anymore (e.g. after reinstalling), so the way to
-                // link an existing group stays tucked behind one small link.
-                if !existingGroups.isEmpty && !showingGroups {
-                    Button("Link to an existing group") { showingGroups = true }
-                        .font(.footnote)
-                }
                 if showingGroups {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Which group is this chat?")
