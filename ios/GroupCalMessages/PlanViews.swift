@@ -41,7 +41,7 @@ struct ProposeForm: View {
 
     init(
         heading: String = "Propose a time",
-        submitLabel: String = "Send plan",
+        submitLabel: String = "Create & Send",
         footnote: String? = "You'll be marked as going, and it's added to your Google Calendar.",
         initialTitle: String = "",
         initialLocation: String = "",

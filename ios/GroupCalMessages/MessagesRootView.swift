@@ -48,6 +48,18 @@ struct MessagesRootView: View {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         case .working(let label, _):
             ProgressView(label).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .proposalDeliveryFailed(let plan):
+            ScrollView {
+                VStack(spacing: 10) {
+                    Text("“\(plan.title)” saved").font(.headline)
+                    Text("Messages couldn’t send the invitation.")
+                    Button("Retry sending") { Task { await model.retryProposalDelivery() } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Back to calendar") { Task { await model.backToCalendar() } }
+                }
+                .multilineTextAlignment(.center)
+                .padding()
+            }
         case .start:
             StartPanel(
                 isOneOnOne: model.isOneOnOne,

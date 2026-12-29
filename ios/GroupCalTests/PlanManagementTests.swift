@@ -117,4 +117,25 @@ struct PlanManagementTests {
         #expect(!keeps(same, date))
         #expect(!keeps(nil, date))
     }
+
+    @MainActor @Test(arguments: [ProposalDelivery.sent, .drafted, .failed, .interrupted])
+    func sendsOnceAndOnlyDraftsInOriginalChat(_ expected: ProposalDelivery) async {
+        let message = MSMessage(session: MSSession())
+        var current = true
+        var sends = 0
+        var drafts = 0
+        let result = await ProposalDelivery.deliver(message, isCurrent: { current }, send: { bubble in
+            #expect(bubble === message)
+            sends += 1
+            if expected == .interrupted { current = false }
+            if expected != .sent { throw CancellationError() }
+        }, insert: { bubble in
+            #expect(bubble === message)
+            drafts += 1
+            if expected == .failed { throw CancellationError() }
+        })
+        #expect(result == expected)
+        #expect(sends == 1)
+        #expect(drafts == ((expected == .drafted || expected == .failed) ? 1 : 0))
+    }
 }

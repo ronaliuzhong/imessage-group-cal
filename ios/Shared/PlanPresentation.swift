@@ -49,3 +49,28 @@ struct PlanPresentation {
         return parts.count == 3 && parts[1] == "p" ? parts[2] : nil
     }
 }
+
+/// Delivery starts only after the plan has been saved. A failed send can
+/// outlast the recent tap required by Messages, so offer a composer fallback.
+enum ProposalDelivery: Equatable {
+    case sent, drafted, failed, interrupted
+
+    @MainActor
+    static func deliver(_ message: MSMessage, isCurrent: () -> Bool,
+                        send: @MainActor (MSMessage) async throws -> Void,
+                        insert: @MainActor (MSMessage) async throws -> Void) async -> Self {
+        guard isCurrent() else { return .interrupted }
+        do {
+            try await send(message)
+            return .sent
+        } catch {
+            guard isCurrent() else { return .interrupted }
+            do {
+                try await insert(message)
+                return .drafted
+            } catch {
+                return .failed
+            }
+        }
+    }
+}

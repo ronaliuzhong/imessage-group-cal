@@ -24,6 +24,7 @@ final class ChatModel {
         case glance(Availability)
         /// Filling in a plan: its start and length (minutes).
         case proposing(Date, Int)
+        case proposalDeliveryFailed(PlanSummary)
         /// A plan, opened from its bubble.
         case plan(PlanSummary)
         case unavailableDate
@@ -372,19 +373,45 @@ final class ChatModel {
         if let availability = lastAvailability { screen = .glance(availability) } else { Task { await load() } }
     }
 
-    /// Creates the plan (you're going; it's added to your Google Calendar)
-    /// and puts its bubble in the message box for you to send.
     func sendProposal(_ draft: PlanDraft) async {
-        guard let token = TokenStore.read(), let groupId = lastAvailability?.group.id else { return }
-        screen = .working("Creating plan…")
+        guard case .proposing = screen, let token = TokenStore.read(),
+              let groupId = lastAvailability?.group.id, let key = conversationKey,
+              activeChatKey() == key else { return }
+        let progress = Screen.working("Creating plan…")
+        screen = progress
         do {
             let plan = try await api.proposePlan(groupId: groupId, draft, token: token)
-            try await insertMessage(planMessage(for: plan, session: MSSession()))
-            if let style = presentation.proposalInserted(from: currentStyle()) { requestStyle(style) }
-            try await showGlance(groupId: groupId, token: token)
+            guard conversationKey == key, screen == progress else { return }
+            await deliverProposal(plan, key: key)
         } catch {
+            guard conversationKey == key, screen == progress else { return }
             restoreCalendarStyle()
             screen = .problem(error.localizedDescription)
+        }
+    }
+
+    func retryProposalDelivery() async {
+        guard case .proposalDeliveryFailed(let plan) = screen, let key = conversationKey else { return }
+        await deliverProposal(plan, key: key)
+    }
+
+    private func deliverProposal(_ plan: PlanSummary, key: String) async {
+        let progress = Screen.working("Sending plan…")
+        screen = progress
+        let result = await ProposalDelivery.deliver(
+            planMessage(for: plan, session: MSSession()),
+            isCurrent: { self.conversationKey == key && self.activeChatKey() == key && self.screen == progress },
+            send: sendMessage, insert: insertMessage
+        )
+        guard conversationKey == key, screen == progress else { return }
+        switch result {
+        case .sent, .drafted:
+            if result == .drafted, let style = presentation.proposalInserted(from: currentStyle()) {
+                requestStyle(style)
+            }
+            await backToCalendar()
+        case .failed, .interrupted:
+            screen = .proposalDeliveryFailed(plan)
         }
     }
 
