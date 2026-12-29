@@ -10,6 +10,18 @@ Candidate branch `pre-beta-improvements` through `e9c333f`. This is a test plan.
 | Group management | a8564a8 | Preliminary simulator checks for leaving and deleting a group. |
 | Website | e9c333f | Build, automated and simulated sharing checks. Test in iPhone Safari. |
 
+## Family usability findings
+
+The family ran a shortened session. The notes do not establish which build
+was installed or whether the remaining regression checks passed.
+
+| Priority | Observation | Next check or proposed change |
+|---|---|---|
+| Before external beta | Undo was usable once in four cancellation attempts. Twice the screen never appeared and once it disappeared after about a second. | Reproduce on a phone. Trace screen changes during the chat update. Verify restoration separately in Coucal and both attendees’ calendars. |
+| Before external beta | Both parents missed the Send step in Messages. | Test an explicit “Create & Send” action with a clear fallback if sending fails. Verify exactly one plan and one bubble. |
+| Before external beta | The uninstall warning in the Leave Group dialog made it unclear whether leaving stops sharing. | Lead with what leaving does. Keep uninstall guidance in onboarding and help. Preserve the last-member deletion warning. |
+| Follow-up | One participant suggested better colors or selectable palettes. | Ask which availability states are hard to distinguish before adding settings. |
+
 ## Setup
 
 Record iOS versions, device models, build number, install method and deployed backend revision. Use two or three separate accounts, a disposable group and clearly named test plans. Keep an unrelated group for comparison. Confirm the backend serving the phones includes the new membership, join, cancellation and undo routes. A local commit alone does not update coucal.app.
