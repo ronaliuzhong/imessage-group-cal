@@ -95,7 +95,7 @@ struct ProposeForm: View {
             }
             .scrollDismissesKeyboard(.interactively)
         }
-        .modifier(PlanAppearance())
+        .modifier(ExtensionAppearance())
         .onAppear { if trimmedTitle.isEmpty { titleFocused = true } }
         // Like Google Calendar: which dates does this change apply to?
         .confirmationDialog("Save changes for…", isPresented: $askingScope, titleVisibility: .visible) {
@@ -196,16 +196,6 @@ struct ProposeForm: View {
         }
     }
 
-}
-
-private struct PlanAppearance: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-
-    func body(content: Content) -> some View {
-        content
-            .background(Color(hex: scheme == .dark ? "#192129" : "#FAF8F4"))
-            .tint(Color(hex: scheme == .dark ? "#96B3C9" : "#773F25"))
-    }
 }
 
 /// Custom intervals and weekdays. All presets share RepeatEndEditor.
@@ -421,7 +411,7 @@ struct PlanView: View {
             }
             .padding()
         }
-        .modifier(PlanAppearance())
+        .modifier(ExtensionAppearance())
         .confirmationDialog(
             pendingAnswer == .going ? "Going to…" : "Can't make…",
             isPresented: Binding(get: { pendingAnswer != nil }, set: { if !$0 { pendingAnswer = nil } }),
