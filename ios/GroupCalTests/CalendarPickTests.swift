@@ -46,6 +46,26 @@ struct CalendarPickTests {
 }
 
 struct CalendarNavigationTests {
+    @Test func jumpingAcrossYearsPreservesTheDayWithinAWeek() {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.date(from: DateComponents(year: 2026, month: 12, day: 28, hour: 12))!
+        let leapDay = calendar.date(from: DateComponents(year: 2028, month: 2, day: 29))!
+        var nav = CalendarNavigation()
+        nav.span = .week
+        let changed = nav.jump(to: leapDay, now: now, calendar: calendar)
+        #expect(changed)
+        #expect(nav.range(now: now, calendar: calendar).contains(leapDay))
+        let nextDay = calendar.date(byAdding: .day, value: 1, to: leapDay)!
+        let reload = nav.jump(to: nextDay, now: now, calendar: calendar)
+        #expect(!reload)
+        nav.span = .day
+        #expect(nav.range(now: now, calendar: calendar).start == nextDay)
+        let returned = nav.jump(to: .distantPast, now: now, calendar: calendar)
+        #expect(returned)
+        #expect(nav.selectedDay == nil)
+        #expect(nav.range(now: now, calendar: calendar).start == calendar.startOfDay(for: now))
+    }
+
     @Test func swipesIgnoreShortDragsAndScrolling() {
         #expect(CalendarNavigation.swipeStep(horizontal: -90, vertical: 10) == 1)
         #expect(CalendarNavigation.swipeStep(horizontal: 80, vertical: -15) == -1)

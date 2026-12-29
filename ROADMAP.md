@@ -57,10 +57,9 @@ on physical phones before checking off the corresponding behavior.
 - [ ] **Calendar navigation speed.** During beta, measure time to usable
   availability after swipes and arrow taps for new and previously viewed dates.
   Investigate immediately if the wrong date’s availability appears actionable.
-- [ ] **Jump to date.** Explore a tappable date heading with a calendar icon
-  that opens a year, month and day picker. Keep Today as a shortcut. Load
-  the selected day or its week once the user confirms, skipping intermediate
-  dates. Preserve the selected day when switching views.
+- [x] **Jump to date (before TestFlight).** Tap the iMessage calendar heading
+  to choose a date, then tap Go. Keep Today as a shortcut and preserve the
+  selected day when switching views. Device checks are in the Alpha 2 plan.
 
 - [ ] **Native deep linking for web-created plans (P2).** Explore Universal
   Links so a plan shared immediately after creation or from its web page

@@ -22,6 +22,7 @@ final class ChatModel {
         case naming
         case working(String, cancellation: PlanSummary? = nil)
         case glance(Availability)
+        case pickingDate(Availability)
         /// Filling in a plan: its start and length (minutes).
         case proposing(Date, Int)
         case proposalDeliveryFailed(PlanSummary)
@@ -647,10 +648,24 @@ final class ChatModel {
         await reloadRange()
     }
 
-    func goToToday() async {
-        let previous = range
-        navigation.selectedDay = nil
-        guard range != previous else { return }
+    var selectedDay: Date { max(navigation.selectedDay ?? .now, .now) }
+
+    func beginDatePicker() {
+        guard case .glance(let availability) = screen, !isChangingRange else { return }
+        presentation.calendar = currentStyle()
+        screen = .pickingDate(availability)
+        requestStyle(.expanded)
+    }
+
+    func finishDatePicker(_ date: Date?) async {
+        guard case .pickingDate(let availability) = screen else { return }
+        screen = .glance(availability)
+        restoreCalendarStyle()
+        if let date { await jump(to: date) }
+    }
+
+    func jump(to date: Date) async {
+        guard navigation.jump(to: date) else { return }
         await reloadRange()
     }
 

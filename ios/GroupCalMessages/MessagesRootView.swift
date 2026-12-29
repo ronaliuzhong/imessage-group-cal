@@ -84,6 +84,10 @@ struct MessagesRootView: View {
                 onStart: { name in Task { await model.startGroup(named: name) } },
                 onCancel: { model.cancelStart() }
             )
+        case .pickingDate:
+            JumpToDateView(draft: model.selectedDay) { date in
+                Task { await model.finishDatePicker(date) }
+            }
         case .glance(let availability):
             GlanceView(
                 availability: availability,
@@ -94,7 +98,7 @@ struct MessagesRootView: View {
                 isChangingRange: model.isChangingRange,
                 onSpan: { span in Task { await model.setSpan(span) } },
                 onMove: { step in Task { await model.move(by: step) } },
-                onToday: { Task { await model.goToToday() } },
+                onPickDate: { model.beginDatePicker() }, onJump: { date in Task { await model.jump(to: date) } },
                 onInvite: { Task { await model.sendInvite(for: availability.group) } },
                 onRefresh: { Task { await model.load() } },
                 onPropose: { start, minutes in model.beginProposal(at: start, minutes: minutes) },

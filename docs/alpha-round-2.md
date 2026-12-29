@@ -39,6 +39,9 @@ Record iOS versions, device models, build number, install method and deployed ba
 
 ## Device session before inviting friends
 
+- [ ] In compact and expanded views, tap the calendar heading. Verify the month grid opens expanded and weekends are easy to identify. Choose a date next year and cancel. Check that both Cancel and Go restore the original size. Verify the original date remains. Repeat and tap Go. Check the date, year and availability, then use Today to return.
+- [ ] In Week, jump to a future week, then choose a different day within that week. Switch to Day and verify the last chosen date. Check that past dates are unavailable.
+
 - [ ] Install on a phone with Messages closed and reopen twice without Xcode. Check the extension appears and loads. Repeat with Messages open on another device.
 - [ ] Have a new user sign in, find Coucal and join via an invite without coaching. Observe the empty composer. Verify declining the invitation leaves them outside the group until they explicitly confirm.
 - [ ] Check overlapping busy times against Google. Verify group members cannot see personal titles, notes or locations. Recheck day/week switching, scrolling and long press.

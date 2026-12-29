@@ -25,6 +25,14 @@ struct CalendarNavigation {
         return DateInterval(start: start, end: end)
     }
 
+    /// A new selection within the visible week only changes the Day view.
+    mutating func jump(to date: Date, now: Date = .now, calendar: Calendar = .current) -> Bool {
+        let previous = range(now: now, calendar: calendar)
+        let target = calendar.startOfDay(for: date)
+        selectedDay = target > calendar.startOfDay(for: now) ? target : nil
+        return range(now: now, calendar: calendar) != previous
+    }
+
     mutating func move(by step: Int, now: Date = .now, calendar: Calendar = .current) {
         let today = calendar.startOfDay(for: now)
         let day = calendar.startOfDay(for: max(selectedDay ?? today, today))

@@ -12,7 +12,8 @@ struct GlanceView: View {
     let isChangingRange: Bool
     let onSpan: (ChatModel.Span) -> Void
     let onMove: (Int) -> Void
-    let onToday: () -> Void
+    let onPickDate: () -> Void
+    let onJump: (Date) -> Void
     let onInvite: () -> Void
     let onRefresh: () -> Void
     /// Propose a plan: at a tapped time or a held-and-dragged range (start and
@@ -35,7 +36,7 @@ struct GlanceView: View {
                     // arrows and Day | Week switch), so the current hours show
                     // without expanding it.
                     calendarHeight: min(max(panel.size.height - 150, 160), 460),
-                    onSpan: onSpan, onMove: onMove, onToday: onToday, onInvite: onInvite, onRefresh: onRefresh,
+                    onSpan: onSpan, onMove: onMove, onPickDate: onPickDate, onJump: onJump, onInvite: onInvite, onRefresh: onRefresh,
                     onPropose: onPropose, onOpenPlan: onOpenPlan,
                     onLeave: onLeave, onSignOut: onSignOut, onDeleteAccount: onDeleteAccount
                 )
@@ -56,7 +57,8 @@ struct GlanceContent: View {
     let calendarHeight: CGFloat
     let onSpan: (ChatModel.Span) -> Void
     let onMove: (Int) -> Void
-    let onToday: () -> Void
+    let onPickDate: () -> Void
+    let onJump: (Date) -> Void
     let onInvite: () -> Void
     let onRefresh: () -> Void
     let onPropose: (Date?, Int?) -> Void
@@ -120,7 +122,7 @@ struct GlanceContent: View {
             // The calendar comes first; the Day | Week switch sits under it.
             VStack(alignment: .leading, spacing: 12) {
                 RangeNavigator(span: span, range: range, canGoBack: canGoBack, isLoading: isChangingRange,
-                               onMove: onMove, onToday: onToday)
+                               onMove: onMove, onPickDate: onPickDate, onJump: onJump)
                 OverlapGrid(availability: availability, range: range, span: span, viewportHeight: calendarHeight,
                             onTapTime: { onPropose($0, nil) },
                             onPickRange: { start, end in onPropose(start, Int(end.timeIntervalSince(start) / 60)) },
@@ -315,27 +317,61 @@ private struct SpanPicker: View {
     }
 }
 
+struct JumpToDateView: View {
+    @State var draft: Date
+    let onFinish: (Date?) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                HStack {
+                    Button("Cancel") { onFinish(nil) }
+                    Spacer()
+                    Text("Jump to date").font(.headline)
+                    Spacer()
+                    Button("Go") { onFinish(draft) }
+                        .buttonStyle(.borderedProminent)
+                }
+                DatePicker("Jump to date", selection: $draft,
+                           in: Calendar.current.startOfDay(for: .now)..., displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+            }
+            .padding()
+        }
+    }
+}
+
 private struct RangeNavigator: View {
     let span: ChatModel.Span
     let range: DateInterval
     let canGoBack: Bool
     let isLoading: Bool
     let onMove: (Int) -> Void
-    let onToday: () -> Void
+    let onPickDate: () -> Void
+    let onJump: (Date) -> Void
 
     var body: some View {
         HStack(spacing: 12) {
             Button { onMove(-1) } label: { Image(systemName: "chevron.left") }
                 .disabled(!canGoBack)
                 .accessibilityLabel(span == .day ? "Previous day" : "Previous week")
-            Text(title)
+            Button(action: onPickDate) {
+                HStack(spacing: 5) {
+                    Text(title).multilineTextAlignment(.center)
+                    Image(systemName: "calendar")
+                }
                 .font(.subheadline.weight(.medium))
+                .frame(minHeight: 36)
+            }
+            .accessibilityLabel("Jump to date, \(title)")
+            .disabled(isLoading)
             Button { onMove(1) } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel(span == .day ? "Next day" : "Next week")
             if isLoading { ProgressView().controlSize(.small) }
             Spacer()
             if canGoBack || span == .week {
-                Button("Today", action: onToday).font(.subheadline)
+                Button("Today") { onJump(.now) }.font(.subheadline)
             }
         }
     }
@@ -346,11 +382,15 @@ private struct RangeNavigator: View {
         case .day:
             if calendar.isDateInToday(range.start) { return "Today" }
             if calendar.isDateInTomorrow(range.start) { return "Tomorrow" }
+            if !calendar.isDate(range.start, equalTo: .now, toGranularity: .year) {
+                return range.start.formatted(.dateTime.month(.abbreviated).day().year())
+            }
             return range.start.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
         case .week:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
             let day = Date.FormatStyle().month(.abbreviated).day()
-            return "\(range.start.formatted(day))–\(last.formatted(day))"
+            let end = calendar.isDate(last, equalTo: .now, toGranularity: .year) ? day : day.year()
+            return "\(range.start.formatted(day))–\(last.formatted(end))"
         }
     }
 }
