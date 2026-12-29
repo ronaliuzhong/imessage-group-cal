@@ -74,3 +74,21 @@ enum ProposalDelivery: Equatable {
         }
     }
 }
+
+/// The editor shows two dates, while the API stores elapsed whole minutes.
+struct PlanWindow {
+    var start: Date
+    var minutes: Int
+
+    var allowedEnds: ClosedRange<Date> {
+        start.addingTimeInterval(5 * 60)...start.addingTimeInterval(24 * 3600)
+    }
+
+    var end: Date {
+        get { start.addingTimeInterval(Double(minutes) * 60) }
+        set {
+            let bounded = min(max(newValue, allowedEnds.lowerBound), allowedEnds.upperBound)
+            minutes = Int((bounded.timeIntervalSince(start) / 60).rounded())
+        }
+    }
+}

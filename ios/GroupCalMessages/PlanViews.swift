@@ -12,11 +12,7 @@ struct ProposeForm: View {
 
     let heading: String
     let submitLabel: String
-    /// Shown under the buttons.
     let footnote: String?
-    let initialStart: Date
-    /// Length in minutes (from a held-and-dragged range, or 60).
-    let initialMinutes: Int
     let initialRepeat: RepeatRule?
     let repeatingEdit: RepeatingEdit?
     /// The calendar on screen, for the "busy then" warning.
@@ -25,8 +21,8 @@ struct ProposeForm: View {
     let onCancel: () -> Void
 
     @State private var title: String
-    @State private var start: Date
-    @State private var minutes: Int
+    @State private var window: PlanWindow
+    private var start: Date { window.start }
     @State private var location: String
     @State private var preset: RepeatPreset
     /// The "Custom…" settings (kept while switching presets back and forth).
@@ -37,12 +33,10 @@ struct ProposeForm: View {
     @State private var pickedLocation: String?
     @FocusState private var titleFocused: Bool
 
-    private static let lengths = [30, 60, 90, 120, 180, 240]
-
     init(
-        heading: String = "Propose a time",
+        heading: String = "New plan",
         submitLabel: String = "Create & Send",
-        footnote: String? = "You'll be marked as going, and it's added to your Google Calendar.",
+        footnote: String? = "Sending marks you as going and adds this to Google Calendar.",
         initialTitle: String = "",
         initialLocation: String = "",
         initialStart: Date,
@@ -56,8 +50,6 @@ struct ProposeForm: View {
         self.heading = heading
         self.submitLabel = submitLabel
         self.footnote = footnote
-        self.initialStart = initialStart
-        self.initialMinutes = initialMinutes
         self.initialRepeat = initialRepeat
         self.repeatingEdit = repeatingEdit
         self.availability = availability
@@ -65,101 +57,45 @@ struct ProposeForm: View {
         self.onCancel = onCancel
         _title = State(initialValue: initialTitle)
         _location = State(initialValue: initialLocation)
-        _start = State(initialValue: initialStart)
-        _minutes = State(initialValue: initialMinutes)
+        _window = State(initialValue: PlanWindow(start: initialStart, minutes: initialMinutes))
         let preset = RepeatPreset(initialRepeat, start: initialStart)
         _preset = State(initialValue: preset)
         _custom = State(initialValue: initialRepeat ?? RepeatPreset.custom.rule(for: initialStart)!)
     }
 
-    /// The usual lengths, plus a dragged one like 1 hr 45 min.
-    private var lengths: [Int] {
-        Self.lengths.contains(initialMinutes) ? Self.lengths : (Self.lengths + [initialMinutes]).sorted()
-    }
-
     private var trimmedTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var end: Date { start.addingTimeInterval(Double(minutes) * 60) }
-
-    /// A quick choice follows the start ("Weekly on Thursday" becomes Friday
-    /// if the start moves to a Friday), like the website.
     private var currentRepeat: RepeatRule? {
-        preset == .custom ? custom : preset.rule(for: start)
+        preset.resolved(for: start, custom: custom)
     }
 
     private var draft: PlanDraft {
-        PlanDraft(title: trimmedTitle, start: start, durationMinutes: minutes, location: location, repeat: currentRepeat)
+        PlanDraft(title: trimmedTitle, start: start, durationMinutes: window.minutes, location: location, repeat: currentRepeat)
     }
 
     /// "This event" can't change how a plan repeats, like the website.
     private var repeatChanged: Bool { currentRepeat != initialRepeat }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text(heading).font(.title3.bold())
-                TextField("What's the plan?", text: $title)
-                    .textFieldStyle(.roundedBorder)
-                    .focused($titleFocused)
-                    .submitLabel(.done)
-                DatePicker("Starts", selection: $start, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
-                LabeledContent("Length") {
-                    Picker("Length", selection: $minutes) {
-                        ForEach(lengths, id: \.self) { Text(Self.lengthLabel($0)).tag($0) }
-                    }
+        VStack(spacing: 0) {
+            HStack {
+                Button("Cancel", action: onCancel)
+                Spacer()
+                Text(heading).font(.headline)
+                Spacer()
+                Button(submitLabel) {
+                    if repeatingEdit != nil { askingScope = true } else { onSend(draft, .all) }
                 }
-                LabeledContent("Repeat") {
-                    Picker("Repeat", selection: $preset) {
-                        ForEach(RepeatPreset.allCases) { Text($0.label(for: start)).tag($0) }
-                    }
-                }
-                if preset == .custom {
-                    CustomRepeatEditor(rule: $custom, start: start)
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    TextField("Location (optional)", text: $location)
-                        .textFieldStyle(.roundedBorder)
-                        .onChange(of: location) {
-                            if location != pickedLocation { places.update(location) }
-                        }
-                    ForEach(places.suggestions) { place in
-                        Button {
-                            pickedLocation = place.text
-                            location = place.text
-                            places.clear()
-                        } label: {
-                            HStack(alignment: .top, spacing: 8) {
-                                Image(systemName: "mappin.circle.fill").foregroundStyle(.red)
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(place.title).foregroundStyle(.primary)
-                                    if !place.subtitle.isEmpty {
-                                        Text(place.subtitle).font(.footnote).foregroundStyle(.secondary)
-                                    }
-                                }
-                                Spacer()
-                            }
-                            .padding(.vertical, 4)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                busyWarning
-                HStack {
-                    Button("Cancel", action: onCancel)
-                    Spacer()
-                    Button(submitLabel) {
-                        if repeatingEdit != nil { askingScope = true } else { onSend(draft, .all) }
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(trimmedTitle.isEmpty)
-                }
-                if let footnote {
-                    Text(footnote)
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
+                .fontWeight(.semibold)
+                .disabled(trimmedTitle.isEmpty || !window.allowedEnds.contains(window.end))
             }
-            .padding()
+            .padding(.horizontal)
+            .frame(minHeight: 48)
+            ScrollView {
+                fields.padding(.horizontal).padding(.bottom)
+            }
+            .scrollDismissesKeyboard(.interactively)
         }
+        .modifier(PlanAppearance())
         .onAppear { if trimmedTitle.isEmpty { titleFocused = true } }
         // Like Google Calendar: which dates does this change apply to?
         .confirmationDialog("Save changes for…", isPresented: $askingScope, titleVisibility: .visible) {
@@ -177,15 +113,78 @@ struct ProposeForm: View {
         }
     }
 
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("What’s the plan?", text: $title)
+                .textFieldStyle(.roundedBorder)
+                .focused($titleFocused)
+                .submitLabel(.done)
+            locationField
+            DatePicker("Starts", selection: $window.start, in: Date.now...)
+            Divider()
+            DatePicker("Ends", selection: $window.end, in: window.allowedEnds)
+            Divider()
+            LabeledContent("Repeat") {
+                Picker("Repeat", selection: $preset) {
+                    ForEach(RepeatPreset.allCases) { Text($0.label(for: start)).tag($0) }
+                }
+                .labelsHidden()
+            }
+            if preset == .custom {
+                CustomRepeatEditor(rule: $custom, start: start)
+            }
+            if let currentRepeat {
+                RepeatEndEditor(rule: $custom, start: start)
+                Text(currentRepeat.summary(start: start)).font(.footnote).foregroundStyle(.secondary)
+            }
+            Divider()
+            busyWarning
+            if let footnote {
+                Text(footnote).font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var locationField: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            TextField("Location (optional)", text: $location)
+                .textFieldStyle(.roundedBorder)
+                .onChange(of: location) {
+                    if location != pickedLocation { places.update(location) }
+                }
+            ForEach(places.suggestions) { place in
+                Button {
+                    pickedLocation = place.text
+                    location = place.text
+                    places.clear()
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "mappin.circle.fill").foregroundStyle(.red)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(place.title).foregroundStyle(.primary)
+                            if !place.subtitle.isEmpty {
+                                Text(place.subtitle).font(.footnote).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                    }
+                    .padding(.vertical, 4)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
     @ViewBuilder private var busyWarning: some View {
-        if let availability, let busy = availability.busyMembers(from: start, to: end) {
-            let firstOnly = currentRepeat != nil ? " (checked for the first one)" : ""
+        if let availability, let busy = availability.busyMembers(from: start, to: window.end) {
+            let firstOnly = currentRepeat != nil ? " (first occurrence only)" : ""
             if availability.connectedMembers.isEmpty {
                 EmptyView()
             } else if busy.isEmpty {
-                Label("Everyone's free then\(firstOnly)", systemImage: "checkmark.circle.fill")
+                let status = availability.unconnectedMembers.isEmpty ? "Everyone’s free then" : "No conflicts on connected calendars"
+                Label(status + firstOnly, systemImage: "checkmark.circle")
                     .font(.subheadline)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(.tint)
             } else {
                 Label(
                     "Busy during some or all of this\(firstOnly): \(busy.map { $0.isYou ? "You" : $0.name }.joined(separator: ", "))",
@@ -197,24 +196,22 @@ struct ProposeForm: View {
         }
     }
 
-    static func lengthLabel(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes) min" }
-        if minutes % 60 != 0 { return "\(minutes / 60) hr \(minutes % 60) min" }
-        return minutes == 60 ? "1 hour" : "\(minutes / 60) hours"
+}
+
+private struct PlanAppearance: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(Color(hex: scheme == .dark ? "#192129" : "#FAF8F4"))
+            .tint(Color(hex: scheme == .dark ? "#96B3C9" : "#773F25"))
     }
 }
 
-/// "Custom…" repeat settings, like the website's: every N days/weeks/months,
-/// which weekdays, and when it ends.
+/// Custom intervals and weekdays. All presets share RepeatEndEditor.
 private struct CustomRepeatEditor: View {
     @Binding var rule: RepeatRule
     let start: Date
-
-    private static let dayFormat: Date.FormatStyle = {
-        var style = Date.FormatStyle(date: .numeric, time: .omitted)
-        style.timeZone = .current
-        return style
-    }()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -230,25 +227,6 @@ private struct CustomRepeatEditor: View {
             if rule.freq == .weekly {
                 weekdayPicker
             }
-            Picker("Ends", selection: $rule.ends) {
-                Text("Never").tag(RepeatRule.Ends.never)
-                Text("On a date").tag(RepeatRule.Ends.on)
-                Text("After").tag(RepeatRule.Ends.after)
-            }
-            .pickerStyle(.segmented)
-            switch rule.ends {
-            case .never:
-                EmptyView()
-            case .on:
-                DatePicker("Last date", selection: untilBinding, in: start..., displayedComponents: .date)
-            case .after:
-                Stepper(value: $rule.count, in: 1...RepeatRule.maxCount) {
-                    Text(rule.count == 1 ? "1 time" : "\(rule.count) times")
-                }
-            }
-            Text(rule.summary(start: start))
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
         .padding(12)
         .background(RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .secondarySystemBackground)))
@@ -256,12 +234,6 @@ private struct CustomRepeatEditor: View {
             // Weekdays only mean something for weekly repeats.
             if rule.freq == .weekly, rule.weekdays.isEmpty {
                 rule.weekdays = [Calendar.current.component(.weekday, from: start) - 1]
-            }
-        }
-        .onChange(of: rule.ends) {
-            // Save the date the picker shows, even if it's never touched.
-            if rule.ends == .on, rule.untilDate.isEmpty {
-                rule.untilDate = Self.string(from: untilBinding.wrappedValue)
             }
         }
     }
@@ -295,6 +267,41 @@ private struct CustomRepeatEditor: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+    }
+
+}
+
+private struct RepeatEndEditor: View {
+    @Binding var rule: RepeatRule
+    let start: Date
+
+    var body: some View {
+        Divider()
+        LabeledContent("End repeat") {
+            Picker("End repeat", selection: $rule.ends) {
+                Text("Never").tag(RepeatRule.Ends.never)
+                Text("On a date").tag(RepeatRule.Ends.on)
+                Text("After").tag(RepeatRule.Ends.after)
+            }
+            .labelsHidden()
+        }
+        .onChange(of: rule.ends, initial: true) { normalizeDate() }
+        .onChange(of: start) { normalizeDate() }
+        switch rule.ends {
+        case .never:
+            EmptyView()
+        case .on:
+            DatePicker("Last date", selection: untilBinding, in: Calendar.current.startOfDay(for: start)..., displayedComponents: .date)
+        case .after:
+            Stepper(value: $rule.count, in: 1...RepeatRule.maxCount) {
+                Text(rule.count == 1 ? "1 time" : "\(rule.count) times")
+            }
+        }
+    }
+
+    private func normalizeDate() {
+        guard rule.ends == .on else { return }
+        rule.untilDate = Self.string(from: max(start, untilBinding.wrappedValue))
     }
 
     /// "Ends on" as a date picker, stored as "YYYY-MM-DD" like the server.
@@ -332,6 +339,7 @@ struct PlanView: View {
     /// Your color for the plan (nil = back to your group color).
     let onSetColor: (String?) -> Void
 
+    @Environment(\.colorScheme) private var scheme
     /// Waiting for "just this date or all of them".
     @State private var pendingAnswer: PlanSummary.Response?
 
@@ -388,9 +396,23 @@ struct PlanView: View {
                     answerButtons
                 }
 
+                Divider()
                 people
                 if !plan.cancelled {
-                    colorPicker
+                    Divider()
+                    DisclosureGroup {
+                        colorPicker
+                    } label: {
+                        HStack {
+                            Text("Your color")
+                            Spacer()
+                            Circle().fill(Color(hex: plan.color.hex)).frame(width: 12, height: 12)
+                            Text(plan.hasOwnColor ? plan.color.name : "Group default")
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.subheadline)
+                    }
+                    Divider()
                 }
                 if canEdit {
                     CancelPlanButton(plan: plan, onCancel: onCancelPlan)
@@ -399,6 +421,7 @@ struct PlanView: View {
             }
             .padding()
         }
+        .modifier(PlanAppearance())
         .confirmationDialog(
             pendingAnswer == .going ? "Going to…" : "Can't make…",
             isPresented: Binding(get: { pendingAnswer != nil }, set: { if !$0 { pendingAnswer = nil } }),
@@ -413,8 +436,8 @@ struct PlanView: View {
     private var answerButtons: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 12) {
-                answerButton("Going", .going, color: .green)
-                answerButton("Can't make it", .notGoing, color: .secondary)
+                answerButton("Going", .going)
+                answerButton("Can't make it", .notGoing)
                 if isAnswering { ProgressView() }
             }
             Text(plan.myResponse == .going
@@ -426,18 +449,27 @@ struct PlanView: View {
     }
 
     @ViewBuilder
-    private func answerButton(_ label: String, _ response: PlanSummary.Response, color: Color) -> some View {
+    private func answerButton(_ label: String, _ response: PlanSummary.Response) -> some View {
         let chosen = plan.myResponse == response
         Button {
             guard !chosen else { return }
             // Repeating plans: ask whether it's this date or all of them.
             if plan.repeats { pendingAnswer = response } else { onAnswer(response, false) }
         } label: {
-            Label(label, systemImage: chosen ? "checkmark" : (response == .going ? "hand.thumbsup" : "hand.thumbsdown"))
-                .frame(maxWidth: .infinity)
+            HStack(spacing: 5) {
+                if chosen { Image(systemName: "checkmark") }
+                Text(label)
+            }
+            .font(.body.weight(.medium))
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .foregroundStyle(chosen ? (scheme == .dark ? Color.black : Color.white) : Color.primary)
+            .background {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(chosen ? Color(hex: scheme == .dark ? "#96B3C9" : "#773F25") : Color.secondary.opacity(0.12))
+            }
         }
-        .buttonStyle(.bordered)
-        .tint(chosen ? color : .accentColor)
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
         .disabled(isAnswering)
     }
 
@@ -463,7 +495,6 @@ struct PlanView: View {
     /// Your own color for this plan, like the group colors on the website.
     private var colorPicker: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Your color").font(.headline)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(CalendarColors.presets) { preset in
