@@ -1,8 +1,8 @@
 # Coucal onboarding design
 
-Checkpoint, December 29, 2026. Design exploration is paused. The local app
-already has an earlier branded layout. The C1 design below is a proposal.
-Review a combined mockup before making further UI changes.
+December 29, 2026. The C1 layout is implemented for [Alpha 3](alpha-round-3.md).
+The build uses Georgia for headings and Noteworthy for handwritten notes, with SF Pro
+for instructions. Lora remains a candidate for the heading.
 
 ## What to reopen
 
@@ -60,9 +60,8 @@ Keep the smaller hint directly under Step 3, aligned with its text.
 Keep **Open Messages** and **Account settings**. Observe whether users
 can get to an existing chat when the button opens a blank composer.
 
-## When we return
+## Device review
 
-Combine the latest copy and typography with both C1 illustrations. Check
-readability on a small phone and at larger text sizes. Review the mockup
-together before implementing. The next design priority is the iMessage
-extension. See the [extension design notes](imessage-design.md). Web polish can follow later.
+Check readability on a small phone and at larger text sizes in both appearances.
+Verify the connected and disconnected paths and observe whether users find
+the extension. See the [extension design notes](imessage-design.md).

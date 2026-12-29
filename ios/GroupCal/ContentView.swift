@@ -44,20 +44,24 @@ private struct SignInView: View {
     let auth: AuthModel
     let onSignIn: () -> Void
 
+    @State private var note = ["picnic?", "coffee?", "boba?", "dinner?"].randomElement() ?? "picnic?"
+
     var body: some View {
         GeometryReader { bounds in
             ScrollView {
-                VStack(spacing: 18) {
-                    Spacer(minLength: 24)
-                    BirdMark().frame(maxWidth: 330)
-                    Text("Find time together")
-                        .font(.system(.largeTitle, design: .serif).bold())
-                    Text("See when your group is free, right in Messages.")
-                        .font(.title3)
-                    Spacer(minLength: 32)
-                    Image(systemName: "lock").font(.title2).accessibilityHidden(true)
-                    Text("Connect Google Calendar to share when you’re busy. Your personal event details stay private.")
+                VStack(alignment: .leading, spacing: 18) {
+                    BirdMark().frame(width: 142)
+                    Spacer(minLength: 4)
+                    OnboardingHeading(text: "Let’s find\na day.")
+                    CalendarSketch(note: note)
+                    Text("Sync Google Calendars and propose plans in iMessage.")
                         .font(.subheadline)
+                        .lineSpacing(3)
+                    Spacer(minLength: 18)
+                    Text("Your event details stay private.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
                     Button(action: onSignIn) {
                         HStack {
                             if auth.isSigningIn { ProgressView().tint(.white) }
@@ -65,17 +69,15 @@ private struct SignInView: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 32)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .tint(CoucalTheme.denim)
+                    .buttonStyle(OnboardingAction())
                     .disabled(auth.isSigningIn)
                     if let error = auth.signInError {
                         Text(error).font(.footnote).foregroundStyle(.red)
                     }
                     Link("Privacy policy", destination: Config.privacyPolicyURL)
-                        .padding(.vertical, 10)
+                        .font(.subheadline)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .multilineTextAlignment(.center)
                 .padding(24)
                 .frame(minHeight: bounds.size.height)
             }
@@ -99,29 +101,24 @@ private struct SignedInView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                BirdMark().frame(width: 160)
+                BirdMark().frame(width: 142)
                 if me.calendarConnected {
                     Label("Calendar connected", systemImage: "checkmark")
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 14).padding(.vertical, 8)
-                        .background(CoucalTheme.sand, in: Capsule())
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 } else {
-                    Label("Google Calendar not connected. Sign out and sign in again.", systemImage: "exclamationmark.triangle")
+                    Label("Google Calendar isn’t connected. Open Account settings, sign out, then sign in again.", systemImage: "exclamationmark.triangle")
+                        .font(.subheadline)
                 }
-                Text("Meet in Messages")
-                    .font(.system(.largeTitle, design: .serif).bold())
-                    .padding(.vertical, 8)
-                HowToStep(number: 1, text: "Open a chat with a friend or group in Messages.")
-                HowToStep(number: 2, text: "Tap + beside the message field.")
-                HowToStep(number: 3, text: "Choose Coucal. Scroll down or tap More if you don’t see it.")
-                Button(action: openMessages) {
-                    Text("Open Messages").font(.headline)
-                        .frame(maxWidth: .infinity, minHeight: 32)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .tint(CoucalTheme.denim)
-                .padding(.top, 12)
+                OnboardingHeading(text: "Let’s make plans.")
+                MessagesSketch()
+                HowToStep(number: 1, text: "Open a conversation in Messages.")
+                HowToStep(number: 2, text: "Tap + beside the text field.")
+                HowToStep(number: 3, text: "Select Coucal from the app list.",
+                          hint: "Scroll down or tap More if needed.")
+                Button("Open Messages", action: openMessages)
+                    .buttonStyle(OnboardingAction())
+                    .padding(.top, 10)
                 Button("Account settings") { showingAccount = true }
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -184,24 +181,158 @@ private struct SignedInView: View {
     ContentView()
 }
 
-/// One numbered step of "Use Coucal in Messages".
+private struct OnboardingHeading: View {
+    let text: String
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Text(text)
+            .font(.custom("Georgia", size: 44, relativeTo: .largeTitle))
+            .foregroundStyle(scheme == .dark ? Color(hex: "#F9EEDD") : Color(hex: "#472E24"))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct OnboardingAction: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(Color(hex: "#224A63"), in: RoundedRectangle(cornerRadius: 12))
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 private struct HowToStep: View {
     let number: Int
     let text: String
+    var hint: String? = nil
 
     var body: some View {
-        HStack(spacing: 16) {
-            Text("\(number)")
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 38, height: 38)
-                .background(Circle().fill(CoucalTheme.denim))
-            Text(text).font(.body.weight(.medium))
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(number).").font(.headline).foregroundStyle(.tint)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(text).font(.subheadline)
+                if let hint {
+                    Text(hint).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(16)
-        .background(CoucalTheme.sand, in: RoundedRectangle(cornerRadius: 20))
         .accessibilityElement(children: .combine)
     }
 }
 
+/// Decorative marks stay at illustration scale. The instructions below use Dynamic Type.
+private struct CalendarSketch: View {
+    let note: String
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                Spacer().frame(width: 30)
+                ForEach(0..<7) { index in
+                    VStack(spacing: 0) {
+                        Text(["M", "T", "W", "T", "F", "S", "S"][index]).frame(height: 29)
+                        Rectangle().frame(height: 1)
+                        Text(String(12 + index)).frame(height: 34)
+                            .overlay { if index == 5 { PenCircle() } }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .font(.system(size: 14, weight: .medium))
+            .overlay(alignment: .leading) { PerchedBird().offset(x: -8, y: -5) }
+            .padding(.top, 25)
+            Text(note).sketchNote().frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, 10)
+        }
+        .padding(.bottom, 8)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct MessagesSketch: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 12) {
+                Image(systemName: "plus").font(.system(size: 21))
+                    .frame(width: 36, height: 36)
+                    .background(.quaternary, in: Circle())
+                    .overlay { PenCircle().scaleEffect(1.3) }
+                HStack {
+                    Text("iMessage")
+                    Spacer()
+                    Image(systemName: "mic")
+                }
+                .font(.system(size: 16))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 14)
+                .frame(height: 39)
+                .overlay(Capsule().stroke(.secondary, lineWidth: 1))
+                .overlay(alignment: .topTrailing) {
+                    PerchedBird().scaleEffect(x: -1, y: 1).offset(x: -28, y: -51)
+                }
+            }
+            .padding(.top, 54)
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.up.left").foregroundStyle(.tint)
+                Text("tap +").sketchNote()
+            }
+            .padding(.leading, 26)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+private extension Text {
+    func sketchNote() -> some View {
+        self.font(.custom("Noteworthy-Bold", fixedSize: 21))
+            .foregroundStyle(.tint)
+            .rotationEffect(.degrees(-6))
+    }
+}
+
+private struct PenCircle: View {
+    var body: some View {
+        Ellipse().stroke(Color(hex: "#CE4737"), lineWidth: 1.6)
+            .frame(width: 33, height: 36)
+            .rotationEffect(.degrees(-14))
+    }
+}
+
+private struct PerchedBird: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Canvas { context, _ in
+            let ink = Color(hex: scheme == .dark ? "#8DB2CA" : "#173347")
+            func line(_ x: CGFloat, _ y: CGFloat, _ dx: CGFloat, _ dy: CGFloat, _ width: CGFloat) {
+                var path = Path()
+                path.move(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: dx, y: dy))
+                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: width, lineCap: .round))
+            }
+            line(20, 37, 7, 90, 5)
+            line(24, 37, 14, 85, 3)
+            line(22, 36, 24, 51, 1.5)
+            line(26, 36, 31, 51, 1.5)
+            line(39, 11, 48, 13, 2)
+            context.fill(Path(ellipseIn: CGRect(x: 22, y: 2, width: 21, height: 21)), with: .color(ink))
+            var body = Path()
+            body.move(to: CGPoint(x: 24, y: 9))
+            body.addQuadCurve(to: CGPoint(x: 8, y: 49), control: CGPoint(x: 12, y: 29))
+            body.addQuadCurve(to: CGPoint(x: 41, y: 16), control: CGPoint(x: 31, y: 48))
+            body.closeSubpath()
+            context.fill(body, with: .color(ink))
+            var wing = Path()
+            wing.move(to: CGPoint(x: 2, y: 51))
+            wing.addCurve(to: CGPoint(x: 26, y: 22), control1: CGPoint(x: 6, y: 41), control2: CGPoint(x: 19, y: 13))
+            wing.addQuadCurve(to: CGPoint(x: 2, y: 51), control: CGPoint(x: 31, y: 29))
+            context.fill(wing, with: .color(Color(hex: "#AA552D")))
+            context.fill(Path(ellipseIn: CGRect(x: 34, y: 8, width: 4, height: 4)), with: .color(.red))
+        }
+        .frame(width: 50, height: 94)
+    }
+}
