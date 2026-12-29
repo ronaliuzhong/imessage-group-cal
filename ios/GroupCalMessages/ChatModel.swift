@@ -609,10 +609,10 @@ final class ChatModel {
         let layout = MSMessageTemplateLayout()
         let message = MSMessage(session: session)
         message.url = plan.url
-        let when = PlanTime.describe(plan.start, plan.end)
+        let when = PlanTime.bubble(plan.start, plan.end)
         layout.caption = plan.title
+        layout.trailingCaption = "RSVP"
         layout.subcaption = plan.repeatLabel.map { "\(when) · \($0)" } ?? when
-        layout.trailingSubcaption = "View RSVPs"
         message.summaryText = "\(plan.title) · \(when)"
         message.layout = layout
         return message
