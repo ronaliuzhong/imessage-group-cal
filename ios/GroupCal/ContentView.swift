@@ -33,7 +33,8 @@ struct ContentView: View {
                     }
                 }
             }
-            .navigationTitle("Coucal")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(CoucalTheme.paper.ignoresSafeArea())
         }
         .task { await auth.restore() }
     }
@@ -44,40 +45,41 @@ private struct SignInView: View {
     let onSignIn: () -> Void
 
     var body: some View {
-        VStack(spacing: 20) {
-            Spacer()
-            BirdMark()
-                .frame(width: 150)
-            Text("See when your group is free")
-                .font(.title2.bold())
-                .multilineTextAlignment(.center)
-            Text("Connect your Google Calendar. Coucal sees only when you're busy, not what your events are.")
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Spacer()
-            Button(action: onSignIn) {
-                Group {
-                    if auth.isSigningIn {
-                        ProgressView()
-                    } else {
-                        Text("Sign in with Google")
+        GeometryReader { bounds in
+            ScrollView {
+                VStack(spacing: 18) {
+                    Spacer(minLength: 24)
+                    BirdMark().frame(maxWidth: 330)
+                    Text("Find time together")
+                        .font(.system(.largeTitle, design: .serif).bold())
+                    Text("See when your group is free, right in Messages.")
+                        .font(.title3)
+                    Spacer(minLength: 32)
+                    Image(systemName: "lock").font(.title2).accessibilityHidden(true)
+                    Text("Connect Google Calendar to share when you’re busy. Your personal event details stay private.")
+                        .font(.subheadline)
+                    Button(action: onSignIn) {
+                        HStack {
+                            if auth.isSigningIn { ProgressView().tint(.white) }
+                            Text("Sign in with Google").font(.headline)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 32)
                     }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .tint(CoucalTheme.denim)
+                    .disabled(auth.isSigningIn)
+                    if let error = auth.signInError {
+                        Text(error).font(.footnote).foregroundStyle(.red)
+                    }
+                    Link("Privacy policy", destination: Config.privacyPolicyURL)
+                        .padding(.vertical, 10)
                 }
-                .frame(maxWidth: .infinity)
+                .multilineTextAlignment(.center)
+                .padding(24)
+                .frame(minHeight: bounds.size.height)
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(auth.isSigningIn)
-            if let error = auth.signInError {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-            }
-            Link("Privacy policy", destination: Config.privacyPolicyURL)
-                .font(.footnote)
         }
-        .padding(24)
     }
 }
 
@@ -92,62 +94,81 @@ private struct SignedInView: View {
     @State private var deleteError: String?
     @Environment(\.openURL) private var openURL
 
+    @State private var showingAccount = false
+
     var body: some View {
-        List {
-            // Coucal lives in Messages; this app is mostly the way in.
-            Section("Use Coucal in Messages") {
-                HowToStep(number: 1, text: "Open an existing iMessage conversation with a friend or group.")
-                HowToStep(number: 2, text: "Tap + beside the message field to see your iMessage apps.")
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                BirdMark().frame(width: 160)
+                if me.calendarConnected {
+                    Label("Calendar connected", systemImage: "checkmark")
+                        .font(.subheadline.weight(.medium))
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(CoucalTheme.sand, in: Capsule())
+                } else {
+                    Label("Google Calendar not connected. Sign out and sign in again.", systemImage: "exclamationmark.triangle")
+                }
+                Text("Meet in Messages")
+                    .font(.system(.largeTitle, design: .serif).bold())
+                    .padding(.vertical, 8)
+                HowToStep(number: 1, text: "Open a chat with a friend or group in Messages.")
+                HowToStep(number: 2, text: "Tap + beside the message field.")
                 HowToStep(number: 3, text: "Choose Coucal. Scroll down or tap More if you don’t see it.")
-                Button {
-                    openMessages()
-                } label: {
-                    Label("Open Messages", systemImage: "message.fill")
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
+                Button(action: openMessages) {
+                    Text("Open Messages").font(.headline)
+                        .frame(maxWidth: .infinity, minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
-                .listRowSeparator(.hidden)
+                .controlSize(.large)
+                .tint(CoucalTheme.denim)
+                .padding(.top, 12)
+                Button("Account settings") { showingAccount = true }
+                    .frame(maxWidth: .infinity, minHeight: 44)
             }
-            Section("Signed in as") {
-                LabeledContent(me.user.name, value: me.user.email)
-            }
-            Section {
-                if me.calendarConnected {
-                    Label("Google Calendar connected", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                } else {
-                    Label("Google Calendar not connected. Sign out and sign in again.", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
+            .padding(22)
+        }
+        .sheet(isPresented: $showingAccount) {
+            NavigationStack {
+                Form {
+                    Section("Signed in as") {
+                        Text(me.user.name).font(.headline)
+                        Text(me.user.email)
+                    }
+                    Section {
+                        DisclosureGroup("Before uninstalling Coucal") {
+                            Text("Uninstalling Coucal leaves your groups and availability sharing active. To stop sharing, open Coucal in each group chat, tap ••• on the calendar, and choose Leave group.")
+                        }
+                        Link("Privacy policy", destination: Config.privacyPolicyURL)
+                        Button("Sign out", action: onSignOut)
+                        Button("Delete account", role: .destructive) { confirmingDelete = true }
+                    }
                 }
-            }
-            Section {
-                DisclosureGroup("Before uninstalling Coucal") {
-                    Text("Uninstalling Coucal leaves your groups and availability sharing active. To stop sharing, open Coucal in each group chat, tap ••• on the calendar, and choose Leave group.")
-                        .font(.subheadline)
+                .scrollContentBackground(.hidden)
+                .background(CoucalTheme.paper)
+                .navigationTitle("Account settings")
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { showingAccount = false }
+                    }
                 }
-                Link("Privacy policy", destination: Config.privacyPolicyURL)
-                Button("Sign out", action: onSignOut)
-                Button("Delete account", role: .destructive) { confirmingDelete = true }
+                .confirmationDialog("Delete your Coucal account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
+                    Button("Delete account", role: .destructive) {
+                        Task { deleteError = await onDeleteAccount() }
+                    }
+                } message: {
+                    Text(DeleteAccount.explanation)
+                }
+                .alert("Couldn't delete your account", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
+                    Button("OK") {}
+                } message: {
+                    Text(deleteError ?? "")
+                }
             }
         }
         .alert("Open Messages manually", isPresented: $messagesUnavailable) {
             Button("OK") {}
         } message: {
             Text("Open an existing conversation, tap + and choose Coucal.")
-        }
-        .confirmationDialog("Delete your Coucal account?", isPresented: $confirmingDelete, titleVisibility: .visible) {
-            Button("Delete account", role: .destructive) {
-                Task { deleteError = await onDeleteAccount() }
-            }
-        } message: {
-            Text(DeleteAccount.explanation)
-        }
-        .alert("Couldn't delete your account", isPresented: Binding(get: { deleteError != nil }, set: { if !$0 { deleteError = nil } })) {
-            Button("OK") {}
-        } message: {
-            Text(deleteError ?? "")
         }
     }
 
@@ -169,15 +190,18 @@ private struct HowToStep: View {
     let text: String
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        HStack(spacing: 16) {
             Text("\(number)")
-                .font(.footnote.bold())
+                .font(.headline)
                 .foregroundStyle(.white)
-                .frame(width: 24, height: 24)
-                .background(Circle().fill(Color.green))
-            Text(text)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(CoucalTheme.denim))
+            Text(text).font(.body.weight(.medium))
         }
-        .padding(.vertical, 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .background(CoucalTheme.sand, in: RoundedRectangle(cornerRadius: 20))
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -54,6 +54,26 @@ on physical phones before checking off the corresponding behavior.
 
 ### Follow-up work
 
+#### UI design priorities
+
+1. **iMessage extension.** Follow the [extension design decisions](docs/imessage-design.md),
+   starting with the compact and expanded calendars. Implementation and device checks remain.
+2. **Standalone onboarding (paused).** Resume from the [C1 design notes and
+   mockups](docs/onboarding-design.md) when ready.
+3. **Website.** Revisit visual consistency after the extension design settles.
+
+#### Group calendar design
+
+- [ ] **Day view for v1.** Keep individual columns. Align first names above
+  each column and switch to initials when names no longer fit. Use the
+  available width and text size to decide. Keep full names accessible.
+- [ ] **After beta feedback.** If large groups are hard to scan, explore a
+  combined Day view using the Week view gradient and counts such as
+  “8 of 12 free”. Account for missing availability separately. Revisit
+  highlighting shared free time only if users struggle to find it.
+
+#### Product follow-up
+
 - [ ] **Calendar navigation speed.** During beta, measure time to usable
   availability after swipes and arrow taps for new and previously viewed dates.
   Investigate immediately if the wrong date’s availability appears actionable.
@@ -248,7 +268,7 @@ from 4–8 PM anyway. Ask if you want to join.” Here, **public** means visible
 to people who share a group where the owner has sharing enabled. Events stay
 private unless the owner explicitly makes that event public.
 
-### First release (Option A) — All groups where the owner shares availability
+### First release (Option A)—All groups where the owner shares availability
 
 - Create the event in Coucal. Keep the existing Google Calendar permissions
   and continue to read only free/busy information from personal calendars.
@@ -273,7 +293,7 @@ least one group where the owner shares availability. Keep one request per user a
 event, even when they share several groups with the owner. Edits and
 approvals apply to the same event, with one calendar entry per attendee.
 
-### Later (Option B) — Select specific groups
+### Later (Option B)—Select specific groups
 
 Explore letting the owner limit an event to selected groups. Test how to
 make that choice convenient and easy to understand before settling on a

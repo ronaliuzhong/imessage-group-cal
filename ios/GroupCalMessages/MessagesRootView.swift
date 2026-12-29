@@ -167,31 +167,32 @@ private struct SignInPanel: View {
     let onSignIn: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("See when your group is free")
-                .font(.headline)
-            Text("Connect your Google Calendar. Coucal sees only when you're busy, not what your events are.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(action: onSignIn) {
-                if auth.isSigningIn {
-                    ProgressView()
-                } else {
-                    Text("Sign in with Google")
+        ScrollView {
+            VStack(spacing: 12) {
+                BirdMark().frame(width: 144)
+                Text("Find time together").font(.headline)
+                Text("Connect Google Calendar to share when you’re busy. Your personal event details stay private.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button(action: onSignIn) {
+                    if auth.isSigningIn {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text("Sign in with Google")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(CoucalTheme.denim)
+                .disabled(auth.isSigningIn)
+                if let error = auth.signInError {
+                    Text(error).font(.footnote).foregroundStyle(.red)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(auth.isSigningIn)
-            if let error = auth.signInError {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-            }
+            .multilineTextAlignment(.center)
+            .padding()
+            .frame(maxWidth: .infinity)
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CoucalTheme.paper)
     }
 }
 

@@ -9,7 +9,7 @@ import { WeekCalendar } from "@/components/week-calendar";
 import { CalendarSettings } from "@/components/calendar-settings";
 import { DeleteAccountButton } from "@/components/delete-account-button";
 import { ColorPicker } from "@/components/color-picker";
-import { Bird } from "@/components/logo";
+import { Wordmark } from "@/components/logo";
 import { viewerGroupColor } from "@/lib/colors";
 import { loadMembersBusy } from "@/lib/calendar-data";
 import { fetchWindow, parseWeekOffset } from "@/lib/calendar-week";
@@ -166,8 +166,7 @@ function Landing({ deleted }: { deleted: boolean }) {
         </p>
       )}
       <section className="flex flex-col gap-4">
-        <Bird className="h-16 w-auto self-start text-accent" />
-        <h1 className="text-4xl font-bold">Coucal</h1>
+        <h1><Wordmark className="h-auto w-64 max-w-full" /></h1>
         <p className="text-lg">
           Coucal shows when everyone in a group chat is free, using each person&apos;s Google Calendar. It sees
           only when you&apos;re busy, not what your events are.
