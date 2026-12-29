@@ -27,8 +27,15 @@ footnote text and may be easy to miss. Try a full-size secondary button
 below the main action. Check whether returning users can link a chat
 without creating a duplicate group or needing guidance.
 
-**Device follow-up.** Automatic sending worked on the tester’s phone. The
-manual fallback has not been observed on a physical device.
+**Proposal delivery, Dec 29, 2026.** Automatic sending worked on the tester’s
+phone before the calendar redesign. During Batch 2 simulator testing, Create
+& Send left the plan in the Messages composer for manual sending. The draft
+fallback worked. The cause of the automatic send failure is unknown.
+
+- [ ] Retest Batch 2 on a physical phone. Tap Create & Send once and check
+  whether the recipient gets one bubble without another tap. If a draft
+  appears, record it before sending manually. Verify one plan and one
+  organizer calendar event either way.
 
 **Calendar navigation.** Swiping and tapping the arrows both felt slow on
 device. No timings yet. A tester suggested jumping directly to a distant date.

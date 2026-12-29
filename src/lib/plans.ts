@@ -1,7 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { canEditPlan } from "@/lib/plan-permissions";
 import { cache } from "react";
-import { viewerPlanColor, type GroupColor } from "@/lib/colors";
+import { DEFAULT_GROUP_COLOR, viewerPlanColor, type GroupColor } from "@/lib/colors";
 import { prisma } from "@/lib/db";
 import { resolvedOccurrencesBetween, responseFor, responsesFor, ruleOf } from "@/lib/plan-occurrences";
 import { repeatLabel } from "@/lib/recurrence";
@@ -20,6 +20,7 @@ export type CalendarPlan = {
   shareCode: string;
   groupName: string;
   color: GroupColor;
+  usesDefaultColor: boolean;
   going: { id: string; name: string }[];
   myResponse: "GOING" | "NOT_GOING" | null; // for this date
 };
@@ -87,6 +88,7 @@ export async function loadCalendarPlans({
           shareCode: plan.shareCode,
           groupName: plan.group.name,
           color,
+          usesDefaultColor: !plan.colors[0] && !plan.group.members[0]?.color && plan.group.color === DEFAULT_GROUP_COLOR,
           going: going.map((r) => ({ id: r.user.id, name: r.user.name ?? r.user.email })),
           myResponse,
         },

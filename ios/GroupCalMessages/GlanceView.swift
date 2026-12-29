@@ -231,7 +231,7 @@ private struct UpcomingSection: View {
             ForEach(plans) { plan in
                 Button { onOpenPlan(plan.shareCode, plan.originalStart) } label: {
                     HStack(alignment: .top, spacing: 10) {
-                        Circle().fill(Color(hex: plan.color.hex)).frame(width: 10, height: 10).padding(.top, 5)
+                        Circle().fill(plan.color.calendarFill).frame(width: 10, height: 10).padding(.top, 5)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(plan.title).foregroundStyle(.primary)
                             Text(PlanTime.describe(plan.start, plan.end))
@@ -545,6 +545,7 @@ private struct OverlapGrid: View {
                     }
                 )
                 .sensoryFeedback(.selection, trigger: dragging != nil)
+                .background(Color(hex: scheme == .dark ? "#202B34" : "#FFFCF7"))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.2)))
                 .scrollPosition($position)
                 .onAppear { openCalendar() }
@@ -552,12 +553,12 @@ private struct OverlapGrid: View {
             }
             if !PersonLanes.applies(compact: compact, people: total), total > 0 {
                 HStack(spacing: 12) {
-                    Swatch(color: .clear, label: "Everyone free")
+                    Swatch(color: .clear, label: availability.unconnectedMembers.isEmpty ? "Everyone free" : "No known conflicts")
                     if total > 1 {
-                        Swatch(color: DayColumn.busyColor(busy: 1, of: 3), label: "Some busy")
-                        Swatch(color: DayColumn.busyColor(busy: 1, of: 1), label: "Everyone busy")
+                        Swatch(color: DayColumn.busyColor(busy: 1, of: 3, scheme: scheme), label: "Some busy")
+                        Swatch(color: DayColumn.busyColor(busy: 1, of: 1, scheme: scheme), label: availability.unconnectedMembers.isEmpty ? "Everyone busy" : "All connected busy")
                     } else {
-                        Swatch(color: DayColumn.busyColor(busy: 1, of: 1), label: "Busy")
+                        Swatch(color: DayColumn.busyColor(busy: 1, of: 1, scheme: scheme), label: "Busy")
                     }
                 }
                 .font(.caption)
@@ -623,6 +624,11 @@ private struct OverlapGrid: View {
     }
 }
 
+private extension Availability.Plan.Color {
+    var calendarFill: Color { usesDefault == true ? Color(hex: "#41688C") : Color(hex: hex) }
+    var calendarText: Color { usesDefault == true ? .white : Color(hex: text) }
+}
+
 private struct DayColumn: View {
     @Environment(\.colorScheme) private var scheme
     let availability: Availability
@@ -658,22 +664,23 @@ private struct DayColumn: View {
                     block(for: segment, top: top, end: end)
                 }
             }
+            // Fade time that's already passed.
+            if now > top {
+                Rectangle()
+                    .fill(Color(hex: scheme == .dark ? "#202B34" : "#FFFCF7").opacity(0.15))
+                    .frame(height: y(min(now, end), from: top))
+                    .frame(maxHeight: .infinity, alignment: .top)
+            }
             // Plans, on top of the free/busy view. Tapping one opens it.
             ForEach(availability.plans.filter { $0.end > top && $0.start < end }) { plan in
                 planBlock(plan, top: top, end: end)
             }
-            // Fade time that's already passed.
-            if now > top {
-                Rectangle()
-                    .fill(Color(uiColor: .systemBackground).opacity(0.6))
-                    .frame(height: y(min(now, end), from: top))
-                    .frame(maxHeight: .infinity, alignment: .top)
-            }
             // Red "now" line.
             if now > top, now < end {
                 Rectangle()
-                    .fill(Color.red)
-                    .frame(height: 2)
+                    .fill(Color(hex: scheme == .dark ? "#FF858D" : "#A61920"))
+                    .frame(height: 1.5)
+                    .allowsHitTesting(false)
                     .offset(y: y(now, from: top))
                     .frame(maxHeight: .infinity, alignment: .top)
             }
@@ -685,46 +692,72 @@ private struct DayColumn: View {
         .clipped()
     }
 
-    /// Like the website: solid in the group's color if you're going, a dashed
+    /// Solid if you’re going, a dashed
     /// outline if you haven't answered, faded and crossed out if you can't
     /// make it.
     @ViewBuilder
     private func planBlock(_ plan: Availability.Plan, top: Date, end: Date) -> some View {
         let blockTop = y(max(plan.start, top), from: top)
         let height = max(y(min(plan.end, end), from: top) - blockTop, 14)
-        let color = Color(hex: plan.color.hex)
+        let color = plan.color.calendarFill
         let going = plan.myResponse == .going
         let declined = plan.myResponse == .notGoing
-        let shape = RoundedRectangle(cornerRadius: compact ? 4 : 6)
+        let shape = RoundedRectangle(cornerRadius: 4)
         let clock = Date.FormatStyle(date: .omitted, time: .shortened)
+        let times = "\(plan.start.formatted(clock))–\(plan.end.formatted(clock))"
+        let outline = scheme == .dark && plan.color.usesDefault == true ? Color(hex: "#96B3C9") : color
+        let attendance = "\(plan.goingCount) going"
+        let title = Text(plan.title).fontWeight(.semibold).strikethrough(declined)
+        let surface = Color(hex: scheme == .dark ? "#202B34" : "#FFFCF7")
 
         shape
-            .fill(going ? color : color.opacity(0.15))
+            .fill(going ? color : surface.opacity(0.88))
             .overlay {
                 if !going {
-                    shape.strokeBorder(color, style: StrokeStyle(lineWidth: 2, dash: declined ? [] : [4, 3]))
+                    shape.fill(declined ? Color.secondary.opacity(0.12) : color.opacity(0.22))
+                    shape.strokeBorder(declined ? Color.secondary : outline,
+                                       style: StrokeStyle(lineWidth: 1.5, dash: declined ? [] : [4, 3]))
                 }
             }
-            .overlay(alignment: .topLeading) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(plan.title)
-                        .fontWeight(.semibold)
-                        .strikethrough(declined)
-                    if !compact, height >= 34 {
-                        Text("\(plan.start.formatted(clock))–\(plan.end.formatted(clock))")
+            .overlay {
+                ViewThatFits {
+                    if compact {
+                        VStack(spacing: 0) {
+                            title
+                            Text(attendance)
+                        }
+                        .fixedSize()
+                    } else {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack {
+                                title
+                                Spacer()
+                                Text(attendance)
+                            }
+                            Text(times)
+                        }
+                        HStack {
+                            title
+                            Spacer()
+                            Text(attendance)
+                        }
                     }
+                    title.minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .lineLimit(1)
                 .font(compact ? .caption2 : .caption)
-                .foregroundStyle(going ? Color(hex: plan.color.text) : Color.primary)
-                .lineLimit(compact ? 3 : 2)
+                .foregroundStyle(going ? plan.color.calendarText : Color.primary)
                 .padding(.horizontal, compact ? 2 : 6)
-                .padding(.top, 2)
+                .padding(.vertical, 1)
             }
-            .opacity(declined ? 0.5 : 1)
+            .clipped()
             .padding(.horizontal, compact ? 1 : 3)
             .frame(height: height)
             .contentShape(shape)
             .onTapGesture { onOpenPlan(plan.shareCode, plan.originalStart) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(plan.title), \(times), \(attendance)")
+            .accessibilityValue(going ? "Going" : declined ? "Not going" : "Awaiting response")
             .accessibilityAddTraits(.isButton)
             .offset(y: blockTop)
             .frame(maxHeight: .infinity, alignment: .top)
@@ -774,13 +807,14 @@ private struct DayColumn: View {
         }
     }
 
-    /// Busy time is drawn as blocks, like events in Google Calendar: the more
-    /// people busy, the stronger the contrast. Empty space means everyone's free.
-    static func busyColor(busy: Int, of total: Int) -> Color {
+    /// The strongest shade is reserved for all connected members being busy.
+    static func busyColor(busy: Int, of total: Int, scheme: ColorScheme) -> Color {
         guard total > 0, busy > 0 else { return .clear }
-        if busy >= total { return Color.primary.opacity(0.84) }
+        let dark = scheme == .dark
+        let color = Color(hex: dark ? "#EBC190" : "#854626")
+        if busy >= total { return color }
         let fraction = Double(busy - 1) / Double(max(1, total - 2))
-        return Color.primary.opacity(0.10 + 0.30 * fraction)
+        return color.opacity(dark ? 0.22 + 0.18 * fraction : 0.20 + 0.30 * fraction)
     }
 
     @ViewBuilder
@@ -790,16 +824,18 @@ private struct DayColumn: View {
         let height = y(min(segment.end, end), from: top) - blockTop
         if total > 0, busy > 0 {
             let everyone = busy >= total
-            // Invert the label on the "everyone busy" block, except where the
-            // label sits in the faded past, which would make it unreadable.
-            let inverted = everyone && max(segment.start, top) >= .now
+            // Suppress only labels obscured by a plan, keeping the underlying shading.
+            let obscured = availability.plans.contains { plan in
+                plan.start < end && plan.end > max(segment.start, top)
+                    && y(plan.start, from: top) < blockTop + (compact ? 15 : 34)
+            }
             RoundedRectangle(cornerRadius: compact ? 4 : 6)
-                .fill(Self.busyColor(busy: busy, of: total))
+                .fill(Self.busyColor(busy: busy, of: total, scheme: scheme))
                 .overlay(alignment: .topLeading) {
-                    if height >= (compact ? 15 : 16) {
+                    if !obscured, height >= (compact ? 15 : 16) {
                         Text(label(for: segment, everyone: everyone))
                             .font((compact ? Font.caption2 : Font.caption).weight(compact || everyone ? .semibold : .regular))
-                            .foregroundStyle(inverted ? Color(uiColor: .systemBackground) : Color.primary)
+                            .foregroundStyle(everyone ? (scheme == .dark ? Color.black : Color.white) : Color.primary)
                             .lineLimit(compact ? 1 : 2)
                             .minimumScaleFactor(compact ? 0.75 : 1)
                             .padding(.horizontal, compact ? 2 : 6)
@@ -817,7 +853,7 @@ private struct DayColumn: View {
     /// narrow week columns show a count ("2 busy").
     private func label(for segment: Availability.Segment, everyone: Bool) -> String {
         if compact { return "\(segment.busyMemberIds.count) busy" }
-        if everyone { return total == 1 ? "Busy" : "Everyone busy" }
+        if everyone && availability.unconnectedMembers.isEmpty { return total == 1 ? "Busy" : "Everyone busy" }
         let busy = segment.busyMemberIds
         if busy.count > 2 { return "\(busy.count) busy" }
         let names = busy.map { id in
