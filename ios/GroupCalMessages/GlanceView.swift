@@ -124,7 +124,10 @@ struct GlanceContent: View {
                 OverlapGrid(availability: availability, range: range, span: span, viewportHeight: calendarHeight,
                             onTapTime: { onPropose($0, nil) },
                             onPickRange: { start, end in onPropose(start, Int(end.timeIntervalSince(start) / 60)) },
-                            onOpenPlan: onOpenPlan)
+                            onOpenPlan: onOpenPlan, onSwipe: { step in
+                                guard !isChangingRange, step > 0 || canGoBack else { return }
+                                onMove(step)
+                            })
                     .opacity(isChangingRange ? 0.5 : 1)
                 SpanPicker(span: span, onSpan: onSpan)
                 Button { onPropose(nil, nil) } label: {
@@ -371,6 +374,8 @@ private struct OverlapGrid: View {
     /// Tapping a plan opens it.
     let onOpenPlan: (_ shareCode: String, _ date: Date) -> Void
 
+    let onSwipe: (Int) -> Void
+
     /// A range being held-and-dragged on one day column.
     private struct DragPick: Equatable {
         let day: Int
@@ -446,6 +451,15 @@ private struct OverlapGrid: View {
                     .frame(height: 24 * hourHeight)
                 }
                 .frame(height: viewportHeight)
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 20).onEnded { drag in
+                        guard holdStart == nil, Date.now.timeIntervalSince(lastPickAt) > 0.5,
+                              let step = CalendarNavigation.swipeStep(
+                                horizontal: drag.translation.width, vertical: drag.translation.height
+                              ) else { return }
+                        onSwipe(step)
+                    }
+                )
                 .sensoryFeedback(.selection, trigger: dragging != nil)
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.2)))
                 .onAppear { proxy.scrollTo(openingHour, anchor: .top) }

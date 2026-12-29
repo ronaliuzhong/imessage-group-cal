@@ -46,6 +46,14 @@ struct CalendarPickTests {
 }
 
 struct CalendarNavigationTests {
+    @Test func swipesIgnoreShortDragsAndScrolling() {
+        #expect(CalendarNavigation.swipeStep(horizontal: -90, vertical: 10) == 1)
+        #expect(CalendarNavigation.swipeStep(horizontal: 80, vertical: -15) == -1)
+        #expect(CalendarNavigation.swipeStep(horizontal: 30, vertical: 0) == nil)
+        #expect(CalendarNavigation.swipeStep(horizontal: -80, vertical: 55) == nil)
+        #expect(CalendarNavigation.swipeStep(horizontal: 60, vertical: -200) == nil)
+    }
+
     @Test func weekPagingPreservesWeekdayAcrossDaylightSaving() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "America/New_York")!

@@ -7,6 +7,12 @@ struct CalendarNavigation {
         var id: Self { self }
     }
 
+    // Ignore short drags and sideways drift while scrolling through hours.
+    static func swipeStep(horizontal: CGFloat, vertical: CGFloat) -> Int? {
+        guard abs(horizontal) >= 50, abs(horizontal) > 2 * abs(vertical) else { return nil }
+        return horizontal < 0 ? 1 : -1
+    }
+
     var span: Span = .day
     // nil follows today across midnight. A selected day survives span changes.
     var selectedDay: Date?

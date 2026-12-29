@@ -30,9 +30,8 @@ without creating a duplicate group or needing guidance.
 **Device follow-up.** Automatic sending worked on the tester’s phone. The
 manual fallback has not been observed on a physical device.
 
-**Calendar suggestion.** In Day view, swipe left for the next day and right
-for the previous day. Keep the arrows and existing date limits. Test that
-vertical scrolling and long-press time selection still work.
+**Calendar navigation.** Swiping and tapping the arrows both felt slow on
+device. No timings yet. A tester suggested jumping directly to a distant date.
 
 ## Setup
 
@@ -43,6 +42,9 @@ Record iOS versions, device models, build number, install method and deployed ba
 - [ ] Install on a phone with Messages closed and reopen twice without Xcode. Check the extension appears and loads. Repeat with Messages open on another device.
 - [ ] Have a new user sign in, find Coucal and join via an invite without coaching. Observe the empty composer. Verify declining the invitation leaves them outside the group until they explicitly confirm.
 - [ ] Check overlapping busy times against Google. Verify group members cannot see personal titles, notes or locations. Recheck day/week switching, scrolling and long press.
+- [ ] In Day and Week, swipe left on the calendar to advance one day or week and right to return. Compare with the arrows. Verify swiping right stops at today or the current week.
+- [ ] Time a new date and a return visit until availability is usable. During loading, check whether the new date shows the previous date’s busy blocks or allows a proposal based on stale availability.
+- [ ] In compact and expanded views, check vertical scrolling, diagonal scrolling, tapping a time, and holding and dragging to select a range. None should change dates.
 - [ ] Propose dinner. Tap Create & Send once. Verify one plan, one bubble received without a second tap, and one organizer Google event. If automatic sending fails, verify the calendar returns with the draft in the Messages composer and no extra prompt. If insertion also fails, retry the saved invitation without creating another plan. Test exiting details, proposals and edits from both presentation sizes, including with the keyboard visible.
 - [ ] Have a recipient accept, decline and accept again. Check calendar event counts of 1, 0, 1. Verify no RSVP alert or extra bubble in group and one-to-one chats. Reopen an older bubble to see current attendance.
 - [ ] Change time and location. On the recipient phone, record the actual alert and bubble text. Check that Google reflects the new details without duplicates.
