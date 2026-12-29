@@ -96,4 +96,25 @@ struct PlanManagementTests {
         let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         #expect(request.url?.query(percentEncoded: false) == "at=" + before.start.formatted(iso))
     }
+
+    @Test func cancellationSurvivesReselectionDuringSendAndUntilExpiry() {
+        let date = Date(timeIntervalSince1970: 0)
+        func keeps(_ link: String?, _ expiry: Date?) -> Bool {
+            PlanPresentation.keepsCancellation(
+                code: "dinner", date: date, expiresAt: expiry,
+                selectedURL: link.flatMap { URL(string: $0) }, now: date
+            )
+        }
+        let same = "https://example.com/p/dinner?at=1970-01-01T00:00:00.000Z"
+        for expiry in [nil, date.addingTimeInterval(120)] {
+            #expect(keeps(nil, expiry))
+            #expect(keeps(same, expiry))
+            #expect(keeps("https://example.com/p/dinner", expiry))
+            #expect(!keeps("https://example.com/p/lunch", expiry))
+            #expect(!keeps("https://example.com/join/test", expiry))
+            #expect(!keeps("https://example.com/p/dinner?at=1970-01-02T00:00:00Z", expiry))
+        }
+        #expect(!keeps(same, date))
+        #expect(!keeps(nil, date))
+    }
 }

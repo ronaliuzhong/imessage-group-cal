@@ -23,4 +23,29 @@ struct PlanPresentation {
         defer { detail = nil }
         return detail == current ? nil : detail
     }
+
+    /// Called only within the same chat. No selection means reactivation.
+    static func keepsCancellation(code: String, date: Date, expiresAt: Date?,
+                                  selectedURL: URL?, now: Date = .now) -> Bool {
+        if let expiresAt, expiresAt <= now { return false }
+        guard let selectedURL else { return true }
+        guard planCode(in: selectedURL) == code else { return false }
+        guard let selectedDate = planDate(in: selectedURL) else { return true }
+        return selectedDate == date
+    }
+
+    /// The date in a plan link (repeating plans): …/p/<code>?at=<ISO date>.
+    static func planDate(in url: URL) -> Date? {
+        guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+            .queryItems?.first(where: { $0.name == "at" })?.value
+        else { return nil }
+        // The server writes times like "2026-10-01T23:00:00.000Z".
+        let withFraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        return (try? withFraction.parse(value)) ?? (try? Date.ISO8601FormatStyle().parse(value))
+    }
+
+    static func planCode(in url: URL) -> String? {
+        let parts = url.pathComponents
+        return parts.count == 3 && parts[1] == "p" ? parts[2] : nil
+    }
 }

@@ -22,6 +22,11 @@ was installed or whether the remaining regression checks passed.
 | Before external beta | The uninstall warning in the Leave Group dialog made it unclear whether leaving stops sharing. | Lead with what leaving does. Keep uninstall guidance in onboarding and help. Preserve the last-member deletion warning. |
 | Follow-up | One participant suggested better colors or selectable palettes. | Ask which availability states are hard to distinguish before adding settings. |
 
+**Follow-up during device testing.** “Link to an existing group” uses
+footnote text and may be easy to miss. Try a full-size secondary button
+below the main action. Check whether returning users can link a chat
+without creating a duplicate group or needing guidance.
+
 ## Setup
 
 Record iOS versions, device models, build number, install method and deployed backend revision. Use two or three separate accounts, a disposable group and clearly named test plans. Keep an unrelated group for comparison. Confirm the backend serving the phones includes the new membership, join, cancellation and undo routes. A local commit alone does not update coucal.app.

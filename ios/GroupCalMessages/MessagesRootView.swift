@@ -46,7 +46,7 @@ struct MessagesRootView: View {
         switch model.screen {
         case .loading:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .working(let label):
+        case .working(let label, _):
             ProgressView(label).frame(maxWidth: .infinity, maxHeight: .infinity)
         case .start:
             StartPanel(
