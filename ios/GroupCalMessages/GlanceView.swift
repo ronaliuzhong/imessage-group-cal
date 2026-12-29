@@ -71,9 +71,9 @@ struct GlanceContent: View {
 
     private var leaveExplanation: String {
         let consequence = lastMember
-            ? "You’re the last member. This permanently deletes the group and its plans."
-            : "Rejoining won’t restore your RSVPs. The group is deleted when the last member leaves."
-        return "Deleting Coucal alone won’t stop sharing. Leaving stops sharing your availability and removes your upcoming RSVPs and synced Google Calendar events. \(consequence)"
+            ? "You’re the last member. Leaving permanently deletes this group and its plans."
+            : "Rejoining won’t restore those RSVPs."
+        return "You’ll stop sharing your availability with this group. Coucal will remove your upcoming RSVPs for this group and the matching events from your Google Calendar. \(consequence)"
     }
 
     @State private var confirmingDelete = false

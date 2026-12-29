@@ -193,7 +193,7 @@ private struct SignInPanel: View {
 
 private struct SharingNotice: View {
     var body: some View {
-        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Deleting the app doesn’t stop sharing. To stop, open the calendar’s ••• menu and choose Leave group.")
+        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Uninstalling Coucal won’t stop sharing. To stop sharing with this group, open the calendar’s ••• menu and choose Leave group.")
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)

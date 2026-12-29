@@ -123,6 +123,10 @@ private struct SignedInView: View {
                 }
             }
             Section {
+                DisclosureGroup("Before uninstalling Coucal") {
+                    Text("Uninstalling Coucal leaves your groups and availability sharing active. To stop sharing, open Coucal in each group chat, tap ••• on the calendar, and choose Leave group.")
+                        .font(.subheadline)
+                }
                 Link("Privacy policy", destination: Config.privacyPolicyURL)
                 Button("Sign out", action: onSignOut)
                 Button("Delete account", role: .destructive) { confirmingDelete = true }
