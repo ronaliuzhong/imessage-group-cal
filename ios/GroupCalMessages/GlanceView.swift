@@ -3,6 +3,7 @@ import SwiftUI
 /// A chat's group at a glance: the overlap calendar for a week or a day, then
 /// who's free right now and who we're still waiting for.
 struct GlanceView: View {
+    @Environment(\.colorScheme) private var scheme
     let availability: Availability
     /// Everyone in the chat, including you (from Messages).
     let participantCount: Int
@@ -41,6 +42,7 @@ struct GlanceView: View {
                     onLeave: onLeave, onSignOut: onSignOut, onDeleteAccount: onDeleteAccount
                 )
             }
+            .background(Color(hex: scheme == .dark ? "#192129" : "#FAF8F4"))
         }
     }
 }
@@ -68,6 +70,9 @@ struct GlanceContent: View {
     /// Returns an error message if deleting didn't work.
     let onDeleteAccount: () async -> String?
 
+    @Environment(\.colorScheme) private var scheme
+    private var ink: Color { scheme == .dark ? Color(hex: "#192129") : .white }
+
     @State private var confirmingLeave = false
     private var lastMember: Bool { availability.members.count == 1 }
 
@@ -82,16 +87,24 @@ struct GlanceContent: View {
     @State private var deleteError: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            HStack(spacing: 16) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
                 Text(availability.group.name)
-                    .font(.title3.bold())
-                Spacer()
-                Button(action: onRefresh) {
-                    Image(systemName: "arrow.clockwise")
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                Button { onPropose(nil, nil) } label: {
+                    Label("Propose", systemImage: "plus")
+                        .font(.subheadline.weight(.medium))
                 }
-                .accessibilityLabel("Refresh")
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 9))
+                .foregroundStyle(ink)
+                .fixedSize()
                 Menu {
+                    Button("Refresh", systemImage: "arrow.clockwise", action: onRefresh)
+                    Button("Today") { onJump(.now) }
+                    Divider()
                     Button("Leave group…", role: .destructive) { confirmingLeave = true }
                     Divider()
                     Button("Sign out", action: onSignOut)
@@ -119,10 +132,10 @@ struct GlanceContent: View {
             } message: {
                 Text(deleteError ?? "")
             }
-            // The calendar comes first; the Day | Week switch sits under it.
-            VStack(alignment: .leading, spacing: 12) {
+
+            VStack(alignment: .leading, spacing: 6) {
                 RangeNavigator(span: span, range: range, canGoBack: canGoBack, isLoading: isChangingRange,
-                               onMove: onMove, onPickDate: onPickDate, onJump: onJump)
+                               onMove: onMove, onPickDate: onPickDate, onSpan: onSpan)
                 OverlapGrid(availability: availability, range: range, span: span, viewportHeight: calendarHeight,
                             onTapTime: { onPropose($0, nil) },
                             onPickRange: { start, end in onPropose(start, Int(end.timeIntervalSince(start) / 60)) },
@@ -131,13 +144,7 @@ struct GlanceContent: View {
                                 onMove(step)
                             })
                     .opacity(isChangingRange ? 0.5 : 1)
-                SpanPicker(span: span, onSpan: onSpan)
-                Button { onPropose(nil, nil) } label: {
-                    Label("Propose a time", systemImage: "plus")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                Text("Or tap a time on the calendar, or hold and drag to pick a range.")
+                Text("Tap a time or hold and drag to pick a range.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity)
@@ -152,7 +159,9 @@ struct GlanceContent: View {
             }
             WaitingSection(availability: availability, participantCount: participantCount, onInvite: onInvite)
         }
-        .padding()
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .tint(Color(hex: scheme == .dark ? "#96B3C9" : "#773F25"))
     }
 }
 
@@ -349,10 +358,24 @@ private struct RangeNavigator: View {
     let isLoading: Bool
     let onMove: (Int) -> Void
     let onPickDate: () -> Void
-    let onJump: (Date) -> Void
+    let onSpan: (ChatModel.Span) -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                navigation.fixedSize()
+                Spacer(minLength: 0)
+                SpanPicker(span: span, onSpan: onSpan).frame(width: 128)
+            }
+            VStack {
+                navigation
+                SpanPicker(span: span, onSpan: onSpan)
+            }
+        }
+    }
+
+    private var navigation: some View {
+        HStack(spacing: 6) {
             Button { onMove(-1) } label: { Image(systemName: "chevron.left") }
                 .disabled(!canGoBack)
                 .accessibilityLabel(span == .day ? "Previous day" : "Previous week")
@@ -369,10 +392,6 @@ private struct RangeNavigator: View {
             Button { onMove(1) } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel(span == .day ? "Next day" : "Next week")
             if isLoading { ProgressView().controlSize(.small) }
-            Spacer()
-            if canGoBack || span == .week {
-                Button("Today") { onJump(.now) }.font(.subheadline)
-            }
         }
     }
 
@@ -380,12 +399,10 @@ private struct RangeNavigator: View {
         let calendar = Calendar.current
         switch span {
         case .day:
-            if calendar.isDateInToday(range.start) { return "Today" }
-            if calendar.isDateInTomorrow(range.start) { return "Tomorrow" }
             if !calendar.isDate(range.start, equalTo: .now, toGranularity: .year) {
                 return range.start.formatted(.dateTime.month(.abbreviated).day().year())
             }
-            return range.start.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
+            return range.start.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
         case .week:
             let last = calendar.date(byAdding: .day, value: -1, to: range.end)!
             let day = Date.FormatStyle().month(.abbreviated).day()
@@ -430,7 +447,7 @@ private struct OverlapGrid: View {
     /// still can also count as a tap, which should be ignored.
     @State private var lastPickAt = Date.distantPast
 
-    private let labelWidth: CGFloat = 36
+    private let labelWidth: CGFloat = 43
     private static let hourLabel = Date.FormatStyle().hour(.defaultDigits(amPM: .abbreviated))
 
     private var compact: Bool { span == .week }
@@ -447,10 +464,15 @@ private struct OverlapGrid: View {
         return days
     }
 
-    /// Where the calendar opens: the current hour (3:25 PM → the 3 PM row at
-    /// the top) when now is on screen, otherwise 7 AM like the website.
-    private var openingHour: Int {
-        range.contains(.now) ? Calendar.current.component(.hour, from: .now) : 7
+    @State private var position = ScrollPosition(edge: .top)
+    @Environment(\.colorScheme) private var scheme
+
+    private func openCalendar() {
+        let now = Date.now
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: now)
+        let hours = CGFloat(clock.hour ?? 0) + CGFloat(clock.minute ?? 0) / 60
+        let offset = range.contains(now) ? hours * hourHeight - viewportHeight * 0.18 : 7 * hourHeight
+        position.scrollTo(y: max(0, min(offset, 24 * hourHeight - viewportHeight)))
     }
 
     var body: some View {
@@ -459,7 +481,28 @@ private struct OverlapGrid: View {
         VStack(alignment: .leading, spacing: 6) {
             // Day names stay put while the hours scroll underneath.
             if days.count > 1 { dayHeader }
-            ScrollViewReader { proxy in
+            if PersonLanes.applies(compact: compact, people: total) {
+                HStack(spacing: 0) {
+                    Color.clear.frame(width: labelWidth + 4, height: 1)
+                    ForEach(Array(availability.connectedMembers.enumerated()), id: \.element.id) { index, person in
+                        let parts = person.name.split(separator: " ")
+                        let short = person.isYou ? "You" : String(parts.first ?? "")
+                        let initials = person.isYou ? "You" : parts.prefix(2).compactMap { $0.first }.map(String.init).joined()
+                        HStack(spacing: 3) {
+                            Circle().fill(PersonLanes.color(at: index, scheme: scheme)).frame(width: 7, height: 7)
+                            ViewThatFits(in: .horizontal) {
+                                Text(short).fixedSize()
+                                Text(initials).lineLimit(1)
+                            }
+                        }
+                        .font(.caption.weight(.medium))
+                        .frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(person.isYou ? "You" : person.name)
+                    }
+                }
+            }
+            Group {
                 ScrollView {
                     HStack(alignment: .top, spacing: 4) {
                         VStack(alignment: .trailing, spacing: 0) {
@@ -467,8 +510,9 @@ private struct OverlapGrid: View {
                                 Text(Calendar.current.date(bySettingHour: hour, minute: 0, second: 0, of: range.start)!.formatted(Self.hourLabel))
                                     .font(.caption2)
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1).minimumScaleFactor(0.75)
                                     .frame(width: labelWidth, height: hourHeight, alignment: .topTrailing)
-                                    .id(hour)
+
                             }
                         }
                         HStack(spacing: 2) {
@@ -502,22 +546,11 @@ private struct OverlapGrid: View {
                 )
                 .sensoryFeedback(.selection, trigger: dragging != nil)
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.secondary.opacity(0.2)))
-                .onAppear { proxy.scrollTo(openingHour, anchor: .top) }
-                // Switching day/week or moving to another one: open at the
-                // right hour again.
-                .onChange(of: range) { proxy.scrollTo(openingHour, anchor: .top) }
+                .scrollPosition($position)
+                .onAppear { openCalendar() }
+                .onChange(of: range) { openCalendar() }
             }
-            if PersonLanes.applies(compact: compact, people: total) {
-                // Who each column is.
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), alignment: .leading)], alignment: .leading, spacing: 6) {
-                    ForEach(Array(availability.connectedMembers.enumerated()), id: \.element.id) { index, person in
-                        Swatch(color: PersonLanes.color(at: index), label: person.isYou ? "You" : person.name)
-                    }
-                    Swatch(color: .clear, label: "Everyone free")
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            } else if total > 0 {
+            if !PersonLanes.applies(compact: compact, people: total), total > 0 {
                 HStack(spacing: 12) {
                     Swatch(color: .clear, label: "Everyone free")
                     if total > 1 {
@@ -580,9 +613,9 @@ private struct OverlapGrid: View {
                         .foregroundStyle(.secondary)
                     Text(day.formatted(.dateTime.day()))
                         .font(.footnote.weight(isToday ? .semibold : .regular))
-                        .foregroundStyle(isToday ? Color.white : Color.primary)
+                        .foregroundStyle(isToday ? (scheme == .dark ? Color.black : Color.white) : Color.primary)
                         .frame(width: 24, height: 24)
-                        .background(Circle().fill(isToday ? Color.green : Color.clear))
+                        .background(Circle().fill(isToday ? Color.accentColor : Color.clear))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -591,6 +624,7 @@ private struct OverlapGrid: View {
 }
 
 private struct DayColumn: View {
+    @Environment(\.colorScheme) private var scheme
     let availability: Availability
     let day: Date
     let firstHour: Int
@@ -732,7 +766,7 @@ private struct DayColumn: View {
             ForEach(Array(people.enumerated()), id: \.element.id) { index, person in
                 ForEach(availability.busyStretches(of: person.id, from: top, to: end), id: \.start) { stretch in
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(PersonLanes.color(at: index))
+                        .fill(PersonLanes.color(at: index, scheme: scheme).opacity(0.78))
                         .frame(width: max(laneWidth - 3, 2), height: y(stretch.end, from: top) - y(stretch.start, from: top))
                         .offset(x: CGFloat(index) * laneWidth + 1.5, y: y(stretch.start, from: top))
                 }
@@ -819,18 +853,16 @@ private struct Swatch: View {
 enum PersonLanes {
     static let maxPeople = 6
 
-    /// Distinct from each other and readable in light and dark mode.
-    private static let colors: [Color] = [
-        Color(hex: "#4285F4"), Color(hex: "#F4511E"), Color(hex: "#8E24AA"),
-        Color(hex: "#0B8043"), Color(hex: "#E67C73"), Color(hex: "#795548"),
-    ]
+    private static let light = ["#527580", "#994925", "#C89340", "#9E3043", "#739B82", "#8874AB"]
+    private static let dark = ["#7899A2", "#B97959", "#D6AD68", "#B96876", "#95BBA0", "#B3A1CF"]
 
     static func applies(compact: Bool, people: Int) -> Bool {
         !compact && (2...maxPeople).contains(people)
     }
 
-    static func color(at index: Int) -> Color {
-        colors[index % colors.count].opacity(0.75)
+    static func color(at index: Int, scheme: ColorScheme) -> Color {
+        let colors = scheme == .dark ? dark : light
+        return Color(hex: colors[index % colors.count])
     }
 }
 
