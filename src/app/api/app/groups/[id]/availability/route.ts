@@ -21,7 +21,7 @@ const appPlan = (p: CalendarPlan) => ({
   end: p.end,
   location: p.location,
   repeatLabel: p.repeatLabel,
-  color: { hex: p.color.hex, text: p.color.text },
+  color: { hex: p.color.hex, text: p.color.text, usesDefault: p.usesDefaultColor },
   goingCount: p.going.length,
   myResponse: p.myResponse,
 });

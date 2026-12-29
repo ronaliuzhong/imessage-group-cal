@@ -46,8 +46,20 @@ struct MessagesRootView: View {
         switch model.screen {
         case .loading:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
-        case .working(let label):
+        case .working(let label, _):
             ProgressView(label).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .proposalDeliveryFailed(let plan):
+            ScrollView {
+                VStack(spacing: 10) {
+                    Text("“\(plan.title)” saved").font(.headline)
+                    Text("Messages couldn’t send the invitation.")
+                    Button("Retry sending") { Task { await model.retryProposalDelivery() } }
+                        .buttonStyle(.borderedProminent)
+                    Button("Back to calendar") { Task { await model.backToCalendar() } }
+                }
+                .multilineTextAlignment(.center)
+                .padding()
+            }
         case .start:
             StartPanel(
                 isOneOnOne: model.isOneOnOne,
@@ -61,17 +73,22 @@ struct MessagesRootView: View {
                     Text("Join this Coucal group?").font(.headline)
                     SharingNotice()
                     Button("Join group") { Task { await model.confirmInvite(code) } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(GroupActionStyle())
                     Button("Not now") { Task { await model.load() } }
                 }
                 .padding()
                 .frame(maxWidth: .infinity)
             }
+            .modifier(ExtensionAppearance())
         case .naming:
             NameGroupForm(
                 onStart: { name in Task { await model.startGroup(named: name) } },
                 onCancel: { model.cancelStart() }
             )
+        case .pickingDate:
+            JumpToDateView(draft: model.selectedDay) { date in
+                Task { await model.finishDatePicker(date) }
+            }
         case .glance(let availability):
             GlanceView(
                 availability: availability,
@@ -82,7 +99,7 @@ struct MessagesRootView: View {
                 isChangingRange: model.isChangingRange,
                 onSpan: { span in Task { await model.setSpan(span) } },
                 onMove: { step in Task { await model.move(by: step) } },
-                onToday: { Task { await model.goToToday() } },
+                onPickDate: { model.beginDatePicker() }, onJump: { date in Task { await model.jump(to: date) } },
                 onInvite: { Task { await model.sendInvite(for: availability.group) } },
                 onRefresh: { Task { await model.load() } },
                 onPropose: { start, minutes in model.beginProposal(at: start, minutes: minutes) },
@@ -151,40 +168,74 @@ private struct SignInPanel: View {
     let onSignIn: () -> Void
 
     var body: some View {
-        VStack(spacing: 12) {
-            Text("See when your group is free")
-                .font(.headline)
-            Text("Connect your Google Calendar. Coucal sees only when you're busy, not what your events are.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button(action: onSignIn) {
-                if auth.isSigningIn {
-                    ProgressView()
-                } else {
-                    Text("Sign in with Google")
+        ScrollView {
+            VStack(spacing: 12) {
+                BirdMark().frame(width: 144)
+                Text("Find time together").font(.headline)
+                Text("Connect Google Calendar to share when you’re busy. Your personal event details stay private.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                Button(action: onSignIn) {
+                    if auth.isSigningIn {
+                        ProgressView().tint(.white)
+                    } else {
+                        Text("Sign in with Google")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(CoucalTheme.denim)
+                .disabled(auth.isSigningIn)
+                if let error = auth.signInError {
+                    Text(error).font(.footnote).foregroundStyle(.red)
                 }
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(auth.isSigningIn)
-            if let error = auth.signInError {
-                Text(error)
-                    .font(.footnote)
-                    .foregroundStyle(.red)
-                    .multilineTextAlignment(.center)
-            }
+            .multilineTextAlignment(.center)
+            .padding()
+            .frame(maxWidth: .infinity)
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(CoucalTheme.paper)
+    }
+}
+
+struct ExtensionAppearance: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(Color(hex: scheme == .dark ? "#192129" : "#FAF8F4"))
+            .tint(Color(hex: scheme == .dark ? "#96B3C9" : "#773F25"))
+    }
+}
+
+private struct GroupActionStyle: ButtonStyle {
+    var outlined = false
+    @Environment(\.colorScheme) private var scheme
+
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 10)
+        let ink = Color(hex: scheme == .dark ? "#192129" : "#FFFFFF")
+        return configuration.label
+            .font(.body.weight(.medium))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .foregroundStyle(outlined ? AnyShapeStyle(.tint) : AnyShapeStyle(ink))
+            .background { if !outlined { shape.fill(.tint) } }
+            .overlay { if outlined { shape.strokeBorder(.tint, lineWidth: 1) } }
+            .contentShape(shape)
+            .opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
 
 private struct SharingNotice: View {
     var body: some View {
-        Text("Group members can see when you’re free and the start and end times of busy periods. Your personal event titles, locations and notes stay private. Deleting the app doesn’t stop sharing. To stop, open the calendar’s ••• menu and choose Leave group.")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Members see when you’re free and when busy periods start and end. Event titles, locations and notes stay private.")
+            Text("To stop sharing, choose Leave group in the calendar’s ••• menu. Deleting the app won’t stop sharing.")
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
     }
 }
 
@@ -196,54 +247,68 @@ private struct StartPanel: View {
     @State private var showingGroups = false
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
-                Text(isOneOnOne ? "See when you're both free" : "See when this chat is free")
-                    .font(.headline)
-                Button("Start Coucal in this chat", action: onStart)
-                    .buttonStyle(.borderedProminent)
-
-                Text("Already invited? Tap the invite in this chat.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-
-                // Coucal can't tell a brand-new chat from one it doesn't
-                // recognize anymore (e.g. after reinstalling), so the way to
-                // link an existing group stays tucked behind one small link.
-                if !existingGroups.isEmpty && !showingGroups {
-                    Button("Link to an existing group") { showingGroups = true }
-                        .font(.footnote)
-                }
-                if showingGroups {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Which group is this chat?")
-                            .font(.subheadline.weight(.semibold))
-                        ForEach(existingGroups) { group in
-                            Button { onLink(group) } label: {
-                                HStack {
-                                    Text(group.name)
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    Text(group.memberCount == 1 ? "1 member" : "\(group.memberCount) members")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                    Image(systemName: "chevron.right")
-                                        .font(.footnote)
-                                        .foregroundStyle(.tertiary)
-                                }
-                                .padding(.vertical, 10)
-                                .padding(.horizontal, 12)
-                                .background(RoundedRectangle(cornerRadius: 10).fill(Color(uiColor: .secondarySystemBackground)))
+        Group {
+            if showingGroups {
+                groupPicker
+            } else {
+                ScrollView {
+                    VStack(spacing: 12) {
+                        Text(isOneOnOne ? "See when you’re both free" : "See when everyone’s free")
+                            .font(.headline)
+                        Button("Start Coucal in this chat", action: onStart)
+                            .buttonStyle(GroupActionStyle())
+                        if !existingGroups.isEmpty {
+                            Button { showingGroups = true } label: {
+                                Label("Link an existing group", systemImage: "link")
                             }
+                            .buttonStyle(GroupActionStyle(outlined: true))
                         }
+                        Text("Already invited? Tap the invite in this chat.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.top, 8)
+                    .multilineTextAlignment(.center)
+                    .padding()
                 }
             }
-            .padding()
-            .frame(maxWidth: .infinity)
         }
+        .modifier(ExtensionAppearance())
+    }
+
+    private var groupPicker: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { showingGroups = false } label: {
+                Label("Back", systemImage: "chevron.left").frame(minHeight: 44)
+            }
+            Text("Link an existing group").font(.headline)
+            Text("Which group belongs to this chat?")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(existingGroups) { group in
+                        Button { onLink(group) } label: {
+                            HStack {
+                                Text(group.name).multilineTextAlignment(.leading)
+                                Spacer()
+                                Text(group.memberCount == 1 ? "1 member" : "\(group.memberCount) members")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.vertical, 6)
+                            .frame(minHeight: 46)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Divider()
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
     }
 }
 
@@ -259,26 +324,30 @@ private struct NameGroupForm: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Name this group")
-                .font(.title3.bold())
-            Text("Leave blank to use “Group chat”. Members see this name on coucal.app.")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            TextField("Group Chat Name", text: $name)
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .submitLabel(.done)
-                .onSubmit { onStart(groupName) }
-            HStack {
-                Button("Cancel", action: onCancel)
-                Spacer()
-                Button("Start and send invite") { onStart(groupName) }
-                    .buttonStyle(.borderedProminent)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Button("Cancel", action: onCancel).frame(minHeight: 44)
+                Text("Name this group").font(.title3.weight(.semibold))
+                TextField("Group Chat Name", text: $name)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($focused)
+                    .submitLabel(.done)
+                    .onSubmit { focused = false }
+                Text("Leave blank to use “Group chat”. Members see this name on coucal.app.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                SharingNotice()
+                Button("Start group") { onStart(groupName) }
+                    .buttonStyle(GroupActionStyle())
+                Text("Tap Send in Messages to share the invite.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
-            Spacer()
+            .padding(.horizontal)
+            .padding(.bottom)
         }
-        .padding()
+        .scrollDismissesKeyboard(.interactively)
+        .modifier(ExtensionAppearance())
         .onAppear { focused = true }
     }
 }

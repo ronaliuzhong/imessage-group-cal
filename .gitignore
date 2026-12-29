@@ -44,3 +44,6 @@ next-env.d.ts
 
 # personal Claude Code settings
 .claude/settings.local.json
+
+# Local design explorations and simulator captures
+/design/previews/

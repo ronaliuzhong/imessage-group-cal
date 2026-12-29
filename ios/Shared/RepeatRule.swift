@@ -49,6 +49,16 @@ enum RepeatPreset: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /// End settings apply to quick choices as well as custom schedules.
+    func resolved(for start: Date, custom: RepeatRule, calendar: Calendar = .current) -> RepeatRule? {
+        if self == .custom { return custom }
+        guard var rule = rule(for: start, calendar: calendar) else { return nil }
+        rule.ends = custom.ends
+        if custom.ends == .on { rule.untilDate = custom.untilDate }
+        if custom.ends == .after { rule.count = custom.count }
+        return rule
+    }
+
     /// Which quick choice a rule matches (`.custom` if none).
     init(_ rule: RepeatRule?, start: Date, calendar: Calendar = .current) {
         guard let rule else {

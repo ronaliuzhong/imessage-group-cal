@@ -209,6 +209,8 @@ struct Availability: Decodable, Equatable, Sendable {
             let hex: String
             /// A text color that stays readable on top of `hex`.
             let text: String
+            /// Earlier servers only send the resolved color.
+            var usesDefault: Bool?
         }
 
         /// Unique per date: "<plan id>:<date>".

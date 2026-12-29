@@ -52,3 +52,35 @@ struct RepeatRuleTests {
         #expect(object["count"] as? Int == 5)
     }
 }
+
+extension RepeatRuleTests {
+    @Test func quickRepeatsKeepTheChosenEnding() {
+        var custom = RepeatRule(freq: .daily, ends: .on, untilDate: "2026-12-31")
+        let weekly = RepeatPreset.weekly.resolved(for: thursday, custom: custom, calendar: calendar)
+        #expect(weekly == RepeatRule(freq: .weekly, weekdays: [4], ends: .on, untilDate: "2026-12-31"))
+        custom.ends = .after
+        custom.count = 4
+        #expect(RepeatPreset.monthly.resolved(for: thursday, custom: custom) ==
+                RepeatRule(freq: .monthly, ends: .after, count: 4))
+        #expect(RepeatPreset.none.resolved(for: thursday, custom: custom) == nil)
+        #expect(RepeatPreset.custom.resolved(for: thursday, custom: custom) == custom)
+    }
+
+    @Test func movingStartPreservesOvernightDuration() {
+        var window = PlanWindow(start: thursday, minutes: 60)
+        window.end = thursday.addingTimeInterval(345 * 60)
+        #expect(window.minutes == 345)
+        #expect(calendar.component(.day, from: window.end) == 2)
+        window.start = thursday.addingTimeInterval(3600)
+        #expect(window.end == thursday.addingTimeInterval(405 * 60))
+    }
+
+    @Test func endTimeRespectsServerLimits() {
+        var window = PlanWindow(start: thursday, minutes: 105)
+        #expect(window.end == thursday.addingTimeInterval(105 * 60))
+        window.end = thursday
+        #expect(window.minutes == 5)
+        window.end = thursday.addingTimeInterval(25 * 3600)
+        #expect(window.minutes == 1440)
+    }
+}

@@ -20,10 +20,12 @@ final class ChatModel {
         case reviewInvite(String)
         /// Typing the new group's name.
         case naming
-        case working(String)
+        case working(String, cancellation: PlanSummary? = nil)
         case glance(Availability)
+        case pickingDate(Availability)
         /// Filling in a plan: its start and length (minutes).
         case proposing(Date, Int)
+        case proposalDeliveryFailed(PlanSummary)
         /// A plan, opened from its bubble.
         case plan(PlanSummary)
         case unavailableDate
@@ -66,8 +68,8 @@ final class ChatModel {
 
     private let api = APIClient()
     private var conversationKey: String?
-    // Invalidate in-flight calendar requests when leaving or switching chats.
-    private var membershipRevision = 0
+    // Invalidate in-flight calendar requests when navigating or starting cancellation.
+    private var loadRevision = 0
     /// Set when Coucal was opened by tapping an invite bubble.
     private var pendingInviteCode: String?
     /// Set when Coucal was opened by tapping a plan bubble.
@@ -92,6 +94,27 @@ final class ChatModel {
 
     // MARK: Opening
 
+    // Messages can reselect our own update bubble while sendMessage is
+    // suspended, or after the receipt has appeared. Neither should open details.
+    private func preservesCancellation(_ message: MSMessage?) -> Bool {
+        let plan: PlanSummary
+        let expiry: Date?
+        switch screen {
+        case .working(_, let current?):
+            plan = current
+            expiry = nil
+        case .cancelled(let current, _, let receipt, _):
+            plan = current
+            expiry = receipt.expiresAt
+        default:
+            return false
+        }
+        return PlanPresentation.keepsCancellation(
+            code: plan.shareCode, date: plan.originalStart, expiresAt: expiry,
+            selectedURL: message?.url
+        )
+    }
+
     /// Coucal opened in a chat (possibly by tapping a bubble).
     func activate(in conversation: MSConversation) async {
         if case .reviewInvite = screen { screen = .loading }
@@ -99,7 +122,7 @@ final class ChatModel {
         let key = ConversationStore.key(for: conversation)
         if conversationKey != key {
             screen = .loading
-            membershipRevision += 1
+            loadRevision += 1
             lastAvailability = nil
             presentation = PlanPresentation()
             pendingUpdate = nil
@@ -108,14 +131,25 @@ final class ChatModel {
         conversationKey = key
         pendingInviteCode = nil
         pendingPlanCode = nil
-        if let message = conversation.selectedMessage { noteBubble(message) }
-        await auth.restore()
+        let revision = loadRevision
+        if preservesCancellation(conversation.selectedMessage), case .signedIn(let previous) = auth.state {
+            await auth.restore()
+            guard revision == loadRevision else { return }
+            if case .signedIn(let current) = auth.state, current.user.id == previous.user.id { return }
+            screen = .loading
+            pendingUpdate = nil
+            planSession = nil
+        } else {
+            if let message = conversation.selectedMessage { noteBubble(message) }
+            await auth.restore()
+            guard revision == loadRevision else { return }
+        }
         await load()
     }
 
     /// A bubble was tapped while Coucal was already open.
     func selected(_ message: MSMessage) async {
-        guard noteBubble(message) else { return }
+        guard activeChatKey() == conversationKey, !preservesCancellation(message), noteBubble(message) else { return }
         await load()
     }
 
@@ -129,12 +163,12 @@ final class ChatModel {
             pendingInviteCode = code
             return true
         }
-        if let code = Self.planCode(in: url) {
+        if let code = PlanPresentation.planCode(in: url) {
             pendingInviteCode = nil
             if case .glance = screen { presentation.calendar = currentStyle() }
             pendingUpdate = nil
             pendingPlanCode = code
-            pendingPlanDate = Self.planDate(in: url)
+            pendingPlanDate = PlanPresentation.planDate(in: url)
             planSession = message.session
             return true
         }
@@ -156,7 +190,7 @@ final class ChatModel {
     /// "start" screen.
     func load() async {
         guard case .signedIn = auth.state, let token = TokenStore.read() else { return }
-        let revision = membershipRevision
+        let revision = loadRevision
         do {
             if let code = pendingPlanCode {
                 pendingPlanCode = nil
@@ -164,7 +198,7 @@ final class ChatModel {
                 pendingPlanDate = nil
                 screen = .working("Opening plan…")
                 let plan = try await api.plan(shareCode: code, at: date, token: token)
-                guard revision == membershipRevision else { return }
+                guard revision == loadRevision else { return }
                 // The plan's group is this chat's group, if they're in it.
                 if plan.inGroup { remember(plan.groupId) }
                 // The API falls back to another occurrence if the requested
@@ -177,7 +211,7 @@ final class ChatModel {
             } else if let code = pendingInviteCode {
                 screen = .working("Checking invitation…")
                 let memberships = try await api.myGroups(token: token)
-                guard revision == membershipRevision, pendingInviteCode == code else { return }
+                guard revision == loadRevision, pendingInviteCode == code else { return }
                 pendingInviteCode = nil
                 switch InviteDestination(code: code, memberships: memberships) {
                 case .calendar(let groupId):
@@ -193,21 +227,21 @@ final class ChatModel {
                 // Not recognized (a new chat, or its anonymous IDs changed).
                 // Offer their groups too; if that fails, they can still start.
                 let groups = (try? await api.myGroups(token: token)) ?? []
-                guard revision == membershipRevision else { return }
+                guard revision == loadRevision else { return }
                 existingGroups = groups
                 screen = .start
             }
         } catch APIError.notSignedIn {
             await auth.signOut()
         } catch APIError.notFound(let message) {
-            guard revision == membershipRevision else { return }
+            guard revision == loadRevision else { return }
             // A stale invite or plan, or a group they've left: start fresh.
             pendingInviteCode = nil
             pendingPlanCode = nil
             if let key = conversationKey { ConversationStore.forget(key: key) }
             screen = .problem(message)
         } catch {
-            guard revision == membershipRevision else { return }
+            guard revision == loadRevision else { return }
             screen = .problem(error.localizedDescription)
         }
     }
@@ -245,7 +279,7 @@ final class ChatModel {
         guard case .glance(let current) = screen, current.group.id == groupId,
               let token = TokenStore.read() else { return }
         let key = conversationKey
-        membershipRevision += 1
+        loadRevision += 1
         screen = .working("Leaving group…")
         do {
             try await api.leaveGroup(groupId: groupId, token: token)
@@ -262,7 +296,7 @@ final class ChatModel {
         if lastAvailability?.group.id == groupId { lastAvailability = nil }
         guard conversationKey == key else { return }
         screen = .loading
-        membershipRevision += 1
+        loadRevision += 1
         pendingInviteCode = nil
         pendingPlanCode = nil
         pendingPlanDate = nil
@@ -340,19 +374,45 @@ final class ChatModel {
         if let availability = lastAvailability { screen = .glance(availability) } else { Task { await load() } }
     }
 
-    /// Creates the plan (you're going; it's added to your Google Calendar)
-    /// and puts its bubble in the message box for you to send.
     func sendProposal(_ draft: PlanDraft) async {
-        guard let token = TokenStore.read(), let groupId = lastAvailability?.group.id else { return }
-        screen = .working("Creating plan…")
+        guard case .proposing = screen, let token = TokenStore.read(),
+              let groupId = lastAvailability?.group.id, let key = conversationKey,
+              activeChatKey() == key else { return }
+        let progress = Screen.working("Creating plan…")
+        screen = progress
         do {
             let plan = try await api.proposePlan(groupId: groupId, draft, token: token)
-            try await insertMessage(planMessage(for: plan, session: MSSession()))
-            if let style = presentation.proposalInserted(from: currentStyle()) { requestStyle(style) }
-            try await showGlance(groupId: groupId, token: token)
+            guard conversationKey == key, screen == progress else { return }
+            await deliverProposal(plan, key: key)
         } catch {
+            guard conversationKey == key, screen == progress else { return }
             restoreCalendarStyle()
             screen = .problem(error.localizedDescription)
+        }
+    }
+
+    func retryProposalDelivery() async {
+        guard case .proposalDeliveryFailed(let plan) = screen, let key = conversationKey else { return }
+        await deliverProposal(plan, key: key)
+    }
+
+    private func deliverProposal(_ plan: PlanSummary, key: String) async {
+        let progress = Screen.working("Sending plan…")
+        screen = progress
+        let result = await ProposalDelivery.deliver(
+            planMessage(for: plan, session: MSSession()),
+            isCurrent: { self.conversationKey == key && self.activeChatKey() == key && self.screen == progress },
+            send: sendMessage, insert: insertMessage
+        )
+        guard conversationKey == key, screen == progress else { return }
+        switch result {
+        case .sent, .drafted:
+            if result == .drafted, let style = presentation.proposalInserted(from: currentStyle()) {
+                requestStyle(style)
+            }
+            await backToCalendar()
+        case .failed, .interrupted:
+            screen = .proposalDeliveryFailed(plan)
         }
     }
 
@@ -468,7 +528,8 @@ final class ChatModel {
         guard case .plan(let plan) = screen, plan.inGroup, !plan.cancelled, !isAnswering,
               let token = TokenStore.read() else { return }
         let key = conversationKey
-        let progress = Screen.working("Cancelling…")
+        loadRevision += 1
+        let progress = Screen.working("Cancelling…", cancellation: plan)
         screen = progress
         do {
             let receipt = try await api.cancelPlan(plan, scope: scope, token: token)
@@ -486,7 +547,8 @@ final class ChatModel {
         guard case .cancelled(let plan, let scope, let receipt, _) = screen,
               let token = TokenStore.read() else { return }
         let key = conversationKey
-        let progress = Screen.working("Restoring…")
+        loadRevision += 1
+        let progress = Screen.working("Restoring…", cancellation: plan)
         screen = progress
         do {
             try await api.undoCancellation(receipt, token: token)
@@ -547,10 +609,10 @@ final class ChatModel {
         let layout = MSMessageTemplateLayout()
         let message = MSMessage(session: session)
         message.url = plan.url
-        let when = PlanTime.describe(plan.start, plan.end)
+        let when = PlanTime.bubble(plan.start, plan.end)
         layout.caption = plan.title
+        layout.trailingCaption = "RSVP"
         layout.subcaption = plan.repeatLabel.map { "\(when) · \($0)" } ?? when
-        layout.trailingSubcaption = "View RSVPs"
         message.summaryText = "\(plan.title) · \(when)"
         message.layout = layout
         return message
@@ -586,10 +648,24 @@ final class ChatModel {
         await reloadRange()
     }
 
-    func goToToday() async {
-        let previous = range
-        navigation.selectedDay = nil
-        guard range != previous else { return }
+    var selectedDay: Date { max(navigation.selectedDay ?? .now, .now) }
+
+    func beginDatePicker() {
+        guard case .glance(let availability) = screen, !isChangingRange else { return }
+        presentation.calendar = currentStyle()
+        screen = .pickingDate(availability)
+        requestStyle(.expanded)
+    }
+
+    func finishDatePicker(_ date: Date?) async {
+        guard case .pickingDate(let availability) = screen else { return }
+        screen = .glance(availability)
+        restoreCalendarStyle()
+        if let date { await jump(to: date) }
+    }
+
+    func jump(to date: Date) async {
+        guard navigation.jump(to: date) else { return }
         await reloadRange()
     }
 
@@ -611,15 +687,15 @@ final class ChatModel {
     /// The day or week in `range`.
     private func showGlance(groupId: String, token: String) async throws {
         let requested = range
-        let revision = membershipRevision
+        let revision = loadRevision
         let availability: Availability
         do {
             availability = try await api.availability(groupId: groupId, from: requested.start, to: requested.end, token: token)
         } catch {
-            guard revision == membershipRevision else { return }
+            guard revision == loadRevision else { return }
             throw error
         }
-        guard revision == membershipRevision else { return }
+        guard revision == loadRevision else { return }
         // Tapping ‹ › quickly: only show the answer for the latest request.
         guard requested == range else { return }
         lastAvailability = availability
@@ -634,21 +710,5 @@ final class ChatModel {
     static func inviteCode(in url: URL) -> String? {
         let parts = url.pathComponents
         return parts.count == 3 && parts[1] == "join" ? parts[2] : nil
-    }
-
-    /// The share code in a plan link: https://…/p/<code>.
-    /// The date in a plan link (repeating plans): …/p/<code>?at=<ISO date>.
-    static func planDate(in url: URL) -> Date? {
-        guard let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?
-            .queryItems?.first(where: { $0.name == "at" })?.value
-        else { return nil }
-        // The server writes times like "2026-10-01T23:00:00.000Z".
-        let withFraction = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
-        return (try? withFraction.parse(value)) ?? (try? Date.ISO8601FormatStyle().parse(value))
-    }
-
-    static func planCode(in url: URL) -> String? {
-        let parts = url.pathComponents
-        return parts.count == 3 && parts[1] == "p" ? parts[2] : nil
     }
 }

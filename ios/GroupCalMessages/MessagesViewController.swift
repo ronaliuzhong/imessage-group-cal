@@ -18,11 +18,11 @@ final class MessagesViewController: MSMessagesAppViewController {
             self?.activeConversation.map { ConversationStore.key(for: $0) }
         }
         model.insertMessage = { [weak self] message in
-            guard let conversation = self?.activeConversation else { return }
+            guard let conversation = self?.activeConversation else { throw CancellationError() }
             try await conversation.insert(message)
         }
         model.sendMessage = { [weak self] message in
-            guard let conversation = self?.activeConversation else { return }
+            guard let conversation = self?.activeConversation else { throw CancellationError() }
             try await conversation.send(message)
         }
         model.openURL = { [weak self] url in

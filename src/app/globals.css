@@ -1,18 +1,15 @@
 @import "tailwindcss";
 
-/* Coucal's colors, modeled on Apple's own (the iPhone app uses the real
-   ones), with coucal red for main buttons and highlights. Use the names
-   (bg-surface, text-secondary, border-line...) instead of raw Tailwind
-   colors. The site is light only, even when the device is in dark mode. */
+/* Warm paper, ink and denim. Keep availability and destructive states distinct. */
 :root {
   color-scheme: light; /* keep the browser's own controls light too */
-  --page: #f2f2f7; /* page background (Apple's grouped gray) */
+  --page: #fcf7f0;
   --surface: #ffffff; /* cards, inputs, the calendar */
-  --muted: #e5e5ea; /* hover, pills, quiet boxes */
-  --ink: #000000; /* main text and main buttons */
-  --secondary: #6c6c70; /* smaller, less important text */
-  --line: #d1d1d6; /* borders and dividers */
-  --accent: #c42b27; /* coucal red: today, your plans, the logo */
+  --muted: #f2e8d9; /* hover, pills, quiet boxes */
+  --ink: #241d18; /* main text and main buttons */
+  --secondary: #655e57; /* smaller, less important text */
+  --line: #ded5c9; /* borders and dividers */
+  --accent: #456380;
   --positive: #248a3d; /* free, going */
   --warning: #b25000; /* someone is busy, needs attention */
   --warning-fill: #fff4e5;
