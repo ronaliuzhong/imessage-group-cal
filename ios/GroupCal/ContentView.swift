@@ -276,11 +276,14 @@ private struct MessagesSketch: View {
                 }
             }
             .padding(.top, 54)
-            HStack(spacing: 4) {
-                Image(systemName: "arrow.up.left").foregroundStyle(.tint)
-                Text("tap +").sketchNote()
+            .overlay(alignment: .topLeading) {
+                HStack(alignment: .bottom, spacing: 4) {
+                    Image(systemName: "arrow.down.left").foregroundStyle(.tint)
+                    Text("tap +").sketchNote()
+                }
+                .padding(.leading, 26)
+                .padding(.top, 10)
             }
-            .padding(.leading, 26)
         }
         .accessibilityHidden(true)
     }
