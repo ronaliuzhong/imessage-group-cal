@@ -101,8 +101,14 @@ struct GlanceContent: View {
                 .buttonBorderShape(.roundedRectangle(radius: 9))
                 .foregroundStyle(ink)
                 .fixedSize()
+                Button(action: onRefresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .frame(width: 36, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Refresh calendar")
+                .disabled(isChangingRange)
                 Menu {
-                    Button("Refresh", systemImage: "arrow.clockwise", action: onRefresh)
                     Button("Today") { onJump(.now) }
                     Divider()
                     Button("Leave group…", role: .destructive) { confirmingLeave = true }
@@ -671,9 +677,20 @@ private struct DayColumn: View {
                     .frame(height: y(min(now, end), from: top))
                     .frame(maxHeight: .infinity, alignment: .top)
             }
-            // Plans, on top of the free/busy view. Tapping one opens it.
-            ForEach(availability.plans.filter { $0.end > top && $0.start < end }) { plan in
-                planBlock(plan, top: top, end: end)
+            ForEach(PlanCluster.layout(availability.plans, from: top, to: end,
+                                       minimumDuration: 14 * 3600 / hourHeight)) { cluster in
+                if cluster.width > 1 && (compact || cluster.width > 3) {
+                    planList(cluster, top: top)
+                } else {
+                    GeometryReader { bounds in
+                        let width = bounds.size.width / CGFloat(cluster.width)
+                        ForEach(cluster.entries) { entry in
+                            planBlock(entry.plan, top: top, end: end)
+                                .frame(width: width)
+                                .offset(x: CGFloat(entry.lane) * width)
+                        }
+                    }
+                }
             }
             // Red "now" line.
             if now > top, now < end {
@@ -690,6 +707,36 @@ private struct DayColumn: View {
             if let dragRange { dragBox(dragRange) }
         }
         .clipped()
+    }
+
+    private func planList(_ cluster: PlanCluster, top: Date) -> some View {
+        let count = cluster.entries.count
+        return Menu {
+            ForEach(cluster.entries) { entry in
+                let plan = entry.plan
+                Button {
+                    onOpenPlan(plan.shareCode, plan.originalStart)
+                } label: {
+                    Text(plan.title)
+                    Text(PlanTime.describe(plan.start, plan.end))
+                }
+            }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                Text("\(count) plans").fixedSize()
+                Label("\(count)", systemImage: "square.stack").fixedSize()
+                Text("\(count)")
+            }
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color(hex: "#41688C"), in: RoundedRectangle(cornerRadius: 4))
+        }
+        .accessibilityLabel("\(count) overlapping plans")
+        .padding(.horizontal, 1)
+        .frame(height: max(14, y(cluster.end, from: cluster.start)))
+        .offset(y: y(cluster.start, from: top))
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     /// Solid if you’re going, a dashed

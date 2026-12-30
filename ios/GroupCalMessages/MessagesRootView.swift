@@ -11,7 +11,7 @@ struct MessagesRootView: View {
     var body: some View {
         switch model.auth.state {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            OpeningProgress { model.retryOpening() }
         case .signedOut:
             SignInPanel(auth: model.auth) {
                 Task { await model.signIn(using: webAuthenticationSession) }
@@ -45,7 +45,7 @@ struct MessagesRootView: View {
     @ViewBuilder private var chatScreen: some View {
         switch model.screen {
         case .loading:
-            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            OpeningProgress { model.retryOpening() }
         case .working(let label, _):
             ProgressView(label).frame(maxWidth: .infinity, maxHeight: .infinity)
         case .proposalDeliveryFailed(let plan):
@@ -101,7 +101,7 @@ struct MessagesRootView: View {
                 onMove: { step in Task { await model.move(by: step) } },
                 onPickDate: { model.beginDatePicker() }, onJump: { date in Task { await model.jump(to: date) } },
                 onInvite: { Task { await model.sendInvite(for: availability.group) } },
-                onRefresh: { Task { await model.load() } },
+                onRefresh: { Task { await model.refreshCalendar() } },
                 onPropose: { start, minutes in model.beginProposal(at: start, minutes: minutes) },
                 onOpenPlan: { code, date in Task { await model.openPlan(shareCode: code, date: date) } },
                 onLeave: { Task { await model.leaveGroup(availability.group.id) } },
@@ -144,7 +144,7 @@ struct MessagesRootView: View {
             ProposeForm(
                 heading: "Edit plan",
                 submitLabel: "Save",
-                footnote: "Saving updates Google Calendar and sends an update to this chat.",
+                footnote: "Saving sends an update to this chat and requests a Google Calendar sync.",
                 initialTitle: plan.title,
                 initialLocation: plan.location ?? "",
                 initialStart: plan.start,
@@ -159,6 +159,35 @@ struct MessagesRootView: View {
             Problem(title: "Something went wrong", message: message) {
                 Task { await model.load() }
             }
+        }
+    }
+}
+
+/// Only offer retry during reads, never while sending or changing a plan.
+private struct OpeningProgress: View {
+    let retry: () -> Void
+    @State private var slow = false
+    @State private var attempt = 0
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView("Opening Coucal…")
+            if slow {
+                Text("Taking longer than usual.").font(.footnote)
+                Button("Try again") {
+                    slow = false
+                    attempt += 1
+                    retry()
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(ExtensionAppearance())
+        .task(id: attempt) {
+            do {
+                try await Task.sleep(for: .seconds(8))
+                slow = true
+            } catch { return }
         }
     }
 }

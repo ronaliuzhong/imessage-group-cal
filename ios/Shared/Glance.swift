@@ -64,3 +64,45 @@ extension Availability {
         connectedMembers.count - segment.busyMemberIds.count
     }
 }
+
+/// Group connected overlaps, reusing a lane as soon as its previous plan ends.
+/// The grid gives very short plans a minimum height, so include it in collision tests.
+struct PlanCluster: Identifiable {
+    struct Entry: Identifiable {
+        let plan: Availability.Plan
+        let lane: Int
+        var id: String { plan.id }
+    }
+
+    var id: String { entries[0].id }
+    let start: Date
+    private(set) var end: Date
+    private(set) var entries: [Entry] = []
+    private var laneEnds: [Date] = []
+    var width: Int { laneEnds.count }
+
+    static func layout(_ plans: [Availability.Plan], from top: Date, to bottom: Date,
+                       minimumDuration: TimeInterval) -> [Self] {
+        let visible = plans.filter { $0.end > top && $0.start < bottom }.sorted {
+            ($0.start, $0.id) < ($1.start, $1.id)
+        }
+        var groups: [Self] = []
+        for plan in visible {
+            let start = max(top, plan.start)
+            let end = min(bottom, max(plan.end, start.addingTimeInterval(minimumDuration)))
+            if groups.last.map({ start >= $0.end }) ?? true {
+                groups.append(Self(start: start, end: end))
+            }
+            let index = groups.count - 1
+            let lane = groups[index].laneEnds.firstIndex { $0 <= start } ?? groups[index].width
+            if lane == groups[index].width {
+                groups[index].laneEnds.append(end)
+            } else {
+                groups[index].laneEnds[lane] = end
+            }
+            groups[index].end = max(groups[index].end, end)
+            groups[index].entries.append(Entry(plan: plan, lane: lane))
+        }
+        return groups
+    }
+}

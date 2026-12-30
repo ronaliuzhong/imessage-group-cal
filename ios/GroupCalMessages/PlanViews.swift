@@ -36,7 +36,7 @@ struct ProposeForm: View {
     init(
         heading: String = "New plan",
         submitLabel: String = "Create & Send",
-        footnote: String? = "Sending marks you as going and adds this to Google Calendar.",
+        footnote: String? = "Sending marks you as going and requests a Google Calendar sync.",
         initialTitle: String = "",
         initialLocation: String = "",
         initialStart: Date,
@@ -430,11 +430,16 @@ struct PlanView: View {
                 answerButton("Can't make it", .notGoing)
                 if isAnswering { ProgressView() }
             }
-            Text(plan.myResponse == .going
-                ? "It's on your Google Calendar."
-                : "Tap Going and it's added to your Google Calendar.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+            if plan.myResponse == .going && plan.hasCalendarEventId == false {
+                Label("RSVP saved. Google Calendar sync couldn’t be confirmed.", systemImage: "exclamationmark.triangle")
+                    .font(.footnote)
+            } else {
+                Text(plan.myResponse == .going
+                    ? "RSVP saved. Missing the event? Check that Coucal or Group Cal is visible in Google Calendar."
+                    : "Tap Going to RSVP and request a Google Calendar sync.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

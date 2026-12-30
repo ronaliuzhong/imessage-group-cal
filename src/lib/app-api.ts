@@ -47,6 +47,11 @@ export async function planSummary(shareCode: string, viewerId: string, at?: Date
   const repeats = plan.repeatFreq !== null;
   const originalStart = shown.originalStart.toISOString();
   const { membership, ownPlanColor } = await planViewer(plan, viewerId);
+  // An event ID records a previous write, not proof that Google is up to date.
+  const series = plan.rsvps.find((row) => row.userId === viewerId);
+  const date = plan.occurrenceRsvps.find((row) =>
+    row.userId === viewerId && row.originalStart.getTime() === shown.originalStart.getTime()
+  );
   const shade = (c: GroupColor) => ({ id: c.id, name: c.name, hex: c.hex, text: c.text });
   return {
     id: plan.id,
@@ -68,6 +73,10 @@ export async function planSummary(shareCode: string, viewerId: string, at?: Date
     cancelled: plan.cancelledAt !== null,
     going: going.map(person),
     notGoing: notGoing.map(person),
+    hasCalendarEventId: Boolean(
+      (series?.response === "GOING" && series.googleEventId) ||
+      (date?.response === "GOING" && date.googleEventId)
+    ),
     myResponse: responseFor(viewerId, shown.originalStart, plan.rsvps, plan.occurrenceRsvps),
     // Which date this is, and whether it's the plan's first (where "this and
     // following" means the same as "all").

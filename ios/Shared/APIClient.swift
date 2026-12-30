@@ -118,6 +118,7 @@ struct PlanSummary: Decodable, Equatable, Sendable {
     let groupColor: Shade
     /// Whether you picked a color for just this plan.
     let hasOwnColor: Bool
+    var hasCalendarEventId: Bool?
 }
 
 struct CancellationReceipt: Decodable, Equatable, Sendable {

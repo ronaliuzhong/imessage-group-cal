@@ -29,11 +29,15 @@ final class AuthModel {
             return
         }
         do {
-            state = .signedIn(try await api.me(token: token))
+            let me = try await api.me(token: token)
+            guard !Task.isCancelled, TokenStore.read() == token else { return }
+            state = .signedIn(me)
         } catch APIError.notSignedIn {
+            guard !Task.isCancelled, TokenStore.read() == token else { return }
             TokenStore.delete()
             state = .signedOut
         } catch {
+            guard !Task.isCancelled else { return }
             state = .unreachable(error.localizedDescription)
         }
     }
