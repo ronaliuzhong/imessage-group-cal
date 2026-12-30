@@ -118,13 +118,13 @@ struct PlanManagementTests {
         #expect(!keeps(nil, date))
     }
 
-    @MainActor @Test(arguments: [ProposalDelivery.sent, .drafted, .failed, .interrupted])
-    func sendsOnceAndOnlyDraftsInOriginalChat(_ expected: ProposalDelivery) async {
+    @MainActor @Test(arguments: [BubbleDelivery.sent, .drafted, .failed, .interrupted])
+    func sendsOnceAndOnlyDraftsInOriginalChat(_ expected: BubbleDelivery) async {
         let message = MSMessage(session: MSSession())
         var current = true
         var sends = 0
         var drafts = 0
-        let result = await ProposalDelivery.deliver(message, isCurrent: { current }, send: { bubble in
+        let result = await BubbleDelivery.deliver(message, isCurrent: { current }, send: { bubble in
             #expect(bubble === message)
             sends += 1
             if expected == .interrupted { current = false }
@@ -137,5 +137,22 @@ struct PlanManagementTests {
         #expect(result == expected)
         #expect(sends == 1)
         #expect(drafts == ((expected == .drafted || expected == .failed) ? 1 : 0))
+    }
+}
+
+extension PlanManagementTests {
+    @MainActor @Test(arguments: [true, false])
+    func groupInviteUsesSavedLinkAndCaption(autoNamed: Bool) async {
+        let group = GroupSummary(id: "g", name: "Dinner", autoNamed: autoNamed,
+                                 inviteCode: "abc", joinUrl: URL(string: "https://example.com/join/abc")!)
+        let message = BubbleDelivery.inviteMessage(for: group)
+        #expect(message.url == group.joinUrl)
+        #expect(message.summaryText == (autoNamed ? "See when we're both free" : "Join Dinner on Coucal"))
+        let result = await BubbleDelivery.deliver(message, isCurrent: { false }, send: { _ in
+            Issue.record("Sent to a different conversation")
+        }, insert: { _ in
+            Issue.record("Drafted in a different conversation")
+        })
+        #expect(result == .interrupted)
     }
 }

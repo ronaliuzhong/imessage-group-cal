@@ -18,6 +18,7 @@ final class ChatModel {
         /// This chat has no group yet (on this device).
         case start
         case reviewInvite(String)
+        case inviteDeliveryFailed(GroupSummary)
         /// Typing the new group's name.
         case naming
         case working(String, cancellation: PlanSummary? = nil)
@@ -320,6 +321,7 @@ final class ChatModel {
     var isOneOnOne: Bool { participantCount == 2 }
 
     func beginStart() {
+        guard case .start = screen else { return }
         // One-on-one chats don't need a name: it becomes "Rona & Sam" once
         // they join. Send the invite right away.
         if isOneOnOne {
@@ -338,26 +340,50 @@ final class ChatModel {
 
     /// A nil name: named automatically (one-on-one chats).
     func startGroup(named name: String?) async {
-        guard let token = TokenStore.read() else { return }
-        screen = .working("Starting…")
+        guard screen == (name == nil ? .start : .naming),
+              let token = TokenStore.read(), let key = conversationKey, activeChatKey() == key else { return }
+        let progress = Screen.working("Starting…")
+        screen = progress
         do {
             let group = try await api.createGroup(name: name, token: token)
+            guard conversationKey == key, activeChatKey() == key, screen == progress else { return }
             remember(group.id)
-            try await insertInvite(for: group)
-            requestStyle(.compact)
-            try await showGlance(groupId: group.id, token: token)
+            await deliverInvite(group, key: key, token: token)
         } catch {
+            guard conversationKey == key, screen == progress else { return }
             screen = .problem(error.localizedDescription)
         }
     }
 
-    /// Puts an invite bubble in the message box; the person taps send.
+    /// A resend or retry must reuse the existing group.
     func sendInvite(for group: GroupSummary) async {
-        do {
-            try await insertInvite(for: group)
+        switch screen {
+        case .glance(let current) where current.group.id == group.id: break
+        case .inviteDeliveryFailed(let saved) where saved.id == group.id: break
+        default: return
+        }
+        guard let key = conversationKey, activeChatKey() == key, let token = TokenStore.read() else { return }
+        await deliverInvite(group, key: key, token: token)
+    }
+
+    private func deliverInvite(_ group: GroupSummary, key: String, token: String) async {
+        let progress = Screen.working("Sending invite…")
+        screen = progress
+        let current = { self.conversationKey == key && self.activeChatKey() == key && self.screen == progress }
+        let result = await BubbleDelivery.deliver(BubbleDelivery.inviteMessage(for: group), isCurrent: current,
+                                                  send: sendMessage, insert: insertMessage)
+        guard current() else { return }
+        switch result {
+        case .sent, .drafted:
             requestStyle(.compact)
-        } catch {
-            screen = .problem(error.localizedDescription)
+            do {
+                try await showGlance(groupId: group.id, token: token)
+            } catch {
+                guard current() else { return }
+                screen = .problem(error.localizedDescription)
+            }
+        case .failed, .interrupted:
+            screen = .inviteDeliveryFailed(group)
         }
     }
 
@@ -405,7 +431,7 @@ final class ChatModel {
     private func deliverProposal(_ plan: PlanSummary, key: String) async {
         let progress = Screen.working("Sending plan…")
         screen = progress
-        let result = await ProposalDelivery.deliver(
+        let result = await BubbleDelivery.deliver(
             planMessage(for: plan, session: MSSession()),
             isCurrent: { self.conversationKey == key && self.activeChatKey() == key && self.screen == progress },
             send: sendMessage, insert: insertMessage
@@ -622,21 +648,6 @@ final class ChatModel {
         message.summaryText = "\(plan.title) · \(when)"
         message.layout = layout
         return message
-    }
-
-    private func insertInvite(for group: GroupSummary) async throws {
-        let layout = MSMessageTemplateLayout()
-        // An automatic name ("Rona's chat") would read oddly here.
-        let caption = group.autoNamed ? "See when we're both free" : "Join \(group.name) on Coucal"
-        layout.caption = caption
-        layout.subcaption = group.autoNamed ? "Tap to review the invite" : "See when everyone's free"
-        let message = MSMessage(session: MSSession())
-        message.layout = layout
-        // The extension recognizes this link; anyone without the app (or on
-        // Android) gets the website's join page instead.
-        message.url = group.joinUrl
-        message.summaryText = caption
-        try await insertMessage(message)
     }
 
     // MARK: Day / week

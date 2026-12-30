@@ -40,6 +40,11 @@ struct ContentView: View {
     }
 }
 
+private enum OnboardingLayout {
+    static let inset: CGFloat = 24
+    static let logoWidth: CGFloat = 178
+}
+
 private struct SignInView: View {
     let auth: AuthModel
     let onSignIn: () -> Void
@@ -50,17 +55,19 @@ private struct SignInView: View {
         GeometryReader { bounds in
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    BirdMark().frame(width: 142)
+                    BirdMark().frame(width: OnboardingLayout.logoWidth)
                     Spacer(minLength: 4)
+                        .frame(maxHeight: 12)
                     OnboardingHeading(text: "Let’s find\na day.")
                     CalendarSketch(note: note)
+                        .padding(.vertical, max(0, min(24, (bounds.size.height - 650) / 5)))
                     Text("Sync Google Calendars and propose plans in iMessage.")
-                        .font(.subheadline)
+                        .font(.body)
                         .lineSpacing(3)
                     Spacer(minLength: 18)
                     Text("Your event details stay private.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.primary.opacity(0.7))
                         .frame(maxWidth: .infinity)
                     Button(action: onSignIn) {
                         HStack {
@@ -78,8 +85,8 @@ private struct SignInView: View {
                         .font(.subheadline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .padding(24)
-                .frame(minHeight: bounds.size.height)
+                .padding(OnboardingLayout.inset)
+                .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: .topLeading)
             }
         }
     }
@@ -99,30 +106,37 @@ private struct SignedInView: View {
     @State private var showingAccount = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                BirdMark().frame(width: 142)
-                if me.calendarConnected {
-                    Label("Calendar connected", systemImage: "checkmark")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                } else {
-                    Label("Google Calendar isn’t connected. Open Account settings, sign out, then sign in again.", systemImage: "exclamationmark.triangle")
-                        .font(.subheadline)
+        GeometryReader { bounds in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    BirdMark().frame(width: OnboardingLayout.logoWidth)
+                    if me.calendarConnected {
+                        Label("Calendar connected", systemImage: "checkmark")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Label("Google Calendar isn’t connected. Open Account settings, sign out, then sign in again.", systemImage: "exclamationmark.triangle")
+                            .font(.subheadline)
+                    }
+                    OnboardingHeading(text: "Let’s make plans.")
+                        .padding(.top, 14)
+                    Spacer(minLength: 0)
+                    MessagesSketch()
+                    Spacer(minLength: 0)
+                    HowToStep(number: 1, text: "Open a conversation in Messages.")
+                    HowToStep(number: 2, text: "Tap + beside the text field.")
+                    HowToStep(number: 3, text: "Select Coucal from the app list.",
+                              hint: "Scroll down or tap More if needed.")
+                    Spacer(minLength: 0)
+                    Button("Open Messages", action: openMessages)
+                        .buttonStyle(OnboardingAction())
+                        .padding(.bottom, 2)
+                    Button("Account settings") { showingAccount = true }
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                OnboardingHeading(text: "Let’s make plans.")
-                MessagesSketch()
-                HowToStep(number: 1, text: "Open a conversation in Messages.")
-                HowToStep(number: 2, text: "Tap + beside the text field.")
-                HowToStep(number: 3, text: "Select Coucal from the app list.",
-                          hint: "Scroll down or tap More if needed.")
-                Button("Open Messages", action: openMessages)
-                    .buttonStyle(OnboardingAction())
-                    .padding(.top, 10)
-                Button("Account settings") { showingAccount = true }
-                    .frame(maxWidth: .infinity, minHeight: 44)
+                .padding(OnboardingLayout.inset)
+                .frame(maxWidth: .infinity, minHeight: bounds.size.height, alignment: .topLeading)
             }
-            .padding(22)
         }
         .sheet(isPresented: $showingAccount) {
             NavigationStack {
@@ -255,7 +269,18 @@ private struct CalendarSketch: View {
 
 private struct MessagesSketch: View {
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(spacing: 4) {
+            Text("When are you free?")
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(CoucalTheme.sand, in: Capsule())
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Let me check!")
+                .foregroundStyle(.white)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(CoucalTheme.denim, in: Capsule())
+                .frame(maxWidth: .infinity, alignment: .trailing)
             HStack(spacing: 12) {
                 Image(systemName: "plus").font(.system(size: 21))
                     .frame(width: 36, height: 36)
@@ -277,14 +302,27 @@ private struct MessagesSketch: View {
             }
             .padding(.top, 54)
             .overlay(alignment: .topLeading) {
-                HStack(alignment: .bottom, spacing: 4) {
-                    Image(systemName: "arrow.down.left").foregroundStyle(.tint)
-                    Text("tap +").sketchNote()
+                Path { path in
+                    path.move(to: CGPoint(x: 42, y: 13))
+                    path.addQuadCurve(to: CGPoint(x: 17, y: 43), control: CGPoint(x: 18, y: 18))
+                    path.addLines([CGPoint(x: 10, y: 33), CGPoint(x: 17, y: 43), CGPoint(x: 26, y: 35)])
                 }
-                .padding(.leading, 26)
-                .padding(.top, 10)
+                .stroke(.tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round, lineJoin: .round))
+            }
+            .overlay(alignment: .topLeading) {
+                HStack(spacing: 3) {
+                    Text("find").sketchNote()
+                    Image("CoucalIcon")
+                        .resizable()
+                        .frame(width: 38, height: 38)
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    Text("!").sketchNote()
+                }
+                .padding(.leading, 48)
             }
         }
+        .font(.system(size: 16))
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }

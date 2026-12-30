@@ -47,7 +47,7 @@ Show “Calendar connected” only when connected. Keep a clear recovery path
 for disconnected accounts. Working heading is **Let’s make plans.**
 
 Illustrate the message field, with the bird perched on the right and a
-handwritten “tap +” pointing to the circled plus. Test whether people try
+handwritten “in Messages” pointing to the circled plus. Test whether people try
 to tap the illustration itself.
 
 1. Open a conversation in Messages.
@@ -65,3 +65,18 @@ can get to an existing chat when the button opens a blank composer.
 Check readability on a small phone and at larger text sizes in both appearances.
 Verify the connected and disconnected paths and observe whether users find
 the extension. See the [extension design notes](imessage-design.md).
+
+## TestFlight onboarding feedback
+
+Record whether the tester installed independently or followed an invitation,
+and whether they signed in through the app or Messages. Ask after the first attempt.
+
+- How useful were the onboarding screens? Which parts, if any, felt unnecessary?
+- How did you find Coucal in Messages?
+- Did you try tapping the illustration? What did you expect?
+- Where would you prefer to sign in?
+- What calendar information did you expect others to see?
+
+Check that starting a group or resending sends exactly one invitation.
+If sending fails, check for a draft in the original chat. If both delivery
+methods fail, retry and verify the original group is reused.

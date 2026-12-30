@@ -50,10 +50,26 @@ struct PlanPresentation {
     }
 }
 
-/// Delivery starts only after the plan has been saved. A failed send can
+/// Delivery starts only after the plan or group has been saved. A failed send can
 /// outlast the recent tap required by Messages, so offer a composer fallback.
-enum ProposalDelivery: Equatable {
+enum BubbleDelivery: Equatable {
     case sent, drafted, failed, interrupted
+
+    @MainActor
+    static func inviteMessage(for group: GroupSummary) -> MSMessage {
+        let layout = MSMessageTemplateLayout()
+        // An automatic name ("Rona's chat") would read oddly here.
+        let caption = group.autoNamed ? "See when we're both free" : "Join \(group.name) on Coucal"
+        layout.caption = caption
+        layout.subcaption = group.autoNamed ? "Tap to review the invite" : "See when everyone's free"
+        let message = MSMessage(session: MSSession())
+        message.layout = layout
+        // The extension recognizes this link; anyone without the app (or on
+        // Android) gets the website's join page instead.
+        message.url = group.joinUrl
+        message.summaryText = caption
+        return message
+    }
 
     @MainActor
     static func deliver(_ message: MSMessage, isCurrent: () -> Bool,

@@ -48,6 +48,18 @@ struct MessagesRootView: View {
             OpeningProgress { model.retryOpening() }
         case .working(let label, _):
             ProgressView(label).frame(maxWidth: .infinity, maxHeight: .infinity)
+        case .inviteDeliveryFailed(let group):
+            ScrollView {
+                VStack(spacing: 12) {
+                    Text("Invite couldn’t be sent").font(.headline)
+                    Text("Your group is saved.")
+                    Button("Retry sending") { Task { await model.sendInvite(for: group) } }
+                        .buttonStyle(GroupActionStyle())
+                    Button("Back to calendar") { Task { await model.load() } }
+                }
+                .padding()
+            }
+            .modifier(ExtensionAppearance())
         case .proposalDeliveryFailed(let plan):
             ScrollView {
                 VStack(spacing: 10) {
@@ -200,20 +212,18 @@ private struct SignInPanel: View {
         ScrollView {
             VStack(spacing: 12) {
                 BirdMark().frame(width: 144)
-                Text("Find time together").font(.headline)
-                Text("Connect Google Calendar to share when you’re busy. Your personal event details stay private.")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                Text("See when everyone’s free.").font(.headline)
                 Button(action: onSignIn) {
-                    if auth.isSigningIn {
-                        ProgressView().tint(.white)
-                    } else {
+                    HStack {
+                        if auth.isSigningIn { ProgressView() }
                         Text("Sign in with Google")
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(CoucalTheme.denim)
+                .buttonStyle(GroupActionStyle())
                 .disabled(auth.isSigningIn)
+                Text("Your personal event details stay private.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 if let error = auth.signInError {
                     Text(error).font(.footnote).foregroundStyle(.red)
                 }
@@ -222,7 +232,7 @@ private struct SignInPanel: View {
             .padding()
             .frame(maxWidth: .infinity)
         }
-        .background(CoucalTheme.paper)
+        .modifier(ExtensionAppearance())
     }
 }
 
@@ -284,7 +294,7 @@ private struct StartPanel: View {
                     VStack(spacing: 12) {
                         Text(isOneOnOne ? "See when you’re both free" : "See when everyone’s free")
                             .font(.headline)
-                        Button("Start Coucal in this chat", action: onStart)
+                        Button(isOneOnOne ? "Start Coucal & send invite" : "Start Coucal in this chat", action: onStart)
                             .buttonStyle(GroupActionStyle())
                         if !existingGroups.isEmpty {
                             Button { showingGroups = true } label: {
@@ -366,11 +376,8 @@ private struct NameGroupForm: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 SharingNotice()
-                Button("Start group") { onStart(groupName) }
+                Button("Start group & send invite") { onStart(groupName) }
                     .buttonStyle(GroupActionStyle())
-                Text("Tap Send in Messages to share the invite.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             .padding(.horizontal)
             .padding(.bottom)
