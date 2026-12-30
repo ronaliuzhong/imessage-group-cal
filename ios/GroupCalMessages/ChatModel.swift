@@ -190,8 +190,17 @@ final class ChatModel {
 
     /// Works out what to show: review a bubble, this chat's group, or the
     /// "start" screen.
+    private var loadedUserID: String?
+
     func load() async {
-        guard case .signedIn = auth.state else { return }
+        guard case .signedIn(let me) = auth.state else { return }
+        if loadedUserID != me.user.id {
+            loadedUserID = me.user.id
+            lastAvailability = nil
+            existingGroups = []
+            screen = .loading
+        }
+        let links = ConversationStore(userID: me.user.id)
         guard let token = TokenStore.read() else {
             await auth.restore()
             return
@@ -226,14 +235,26 @@ final class ChatModel {
                 case .review:
                     screen = .reviewInvite(code)
                 }
-            } else if let key = conversationKey, let groupId = ConversationStore.groupId(for: key) {
-                if case .glance = screen {} else { screen = .loading }
-                try await showGlance(groupId: groupId, token: token)
             } else {
-                // Not recognized (a new chat, or its anonymous IDs changed).
-                // Offer their groups too; if that fails, they can still start.
+                if let key = conversationKey, let groupId = links.groupId(for: key) {
+                    if case .glance = screen {} else { screen = .loading }
+                    do {
+                        try await showGlance(groupId: groupId, token: token)
+                        return
+                    } catch APIError.notFound {
+                        // Only an implicit chat lookup can fall back silently.
+                        guard revision == loadRevision else { return }
+                        links.forget(key: key)
+                        lastAvailability = nil
+                    }
+                }
                 let groups = (try? await api.myGroups(token: token)) ?? []
                 guard revision == loadRevision else { return }
+                if let key = conversationKey,
+                   let id = links.migrateLink(for: key, memberOf: groups.map(\.id)) {
+                    try await showGlance(groupId: id, token: token)
+                    return
+                }
                 existingGroups = groups
                 screen = .start
             }
@@ -242,10 +263,9 @@ final class ChatModel {
             await auth.signOut()
         } catch APIError.notFound(let message) {
             guard revision == loadRevision else { return }
-            // A stale invite or plan, or a group they've left: start fresh.
+            // An unavailable bubble does not invalidate the chat link.
             pendingInviteCode = nil
             pendingPlanCode = nil
-            if let key = conversationKey { ConversationStore.forget(key: key) }
             screen = .problem(message)
         } catch {
             guard revision == loadRevision else { return }
@@ -283,7 +303,8 @@ final class ChatModel {
 
     /// Clear local links only after the server confirms membership is gone.
     func leaveGroup(_ groupId: String) async {
-        guard case .glance(let current) = screen, current.group.id == groupId,
+        guard case .signedIn(let me) = auth.state,
+              case .glance(let current) = screen, current.group.id == groupId,
               let token = TokenStore.read() else { return }
         let key = conversationKey
         loadRevision += 1
@@ -298,7 +319,7 @@ final class ChatModel {
             return
         }
 
-        ConversationStore.forget(groupId: groupId)
+        ConversationStore(userID: me.user.id).forget(groupId: groupId)
         existingGroups.removeAll { $0.id == groupId }
         if lastAvailability?.group.id == groupId { lastAvailability = nil }
         guard conversationKey == key else { return }
@@ -729,7 +750,8 @@ final class ChatModel {
     }
 
     private func remember(_ groupId: String) {
-        if let key = conversationKey { ConversationStore.save(groupId: groupId, for: key) }
+        guard let key = conversationKey, case .signedIn(let me) = auth.state else { return }
+        ConversationStore(userID: me.user.id).save(groupId: groupId, for: key)
     }
 
     /// The invite code in a join link: https://…/join/<code>.
