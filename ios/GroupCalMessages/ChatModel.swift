@@ -82,6 +82,7 @@ final class ChatModel {
     private var presentation = PlanPresentation()
     private var pendingUpdate: (message: MSMessage, error: String)?
     var updateError: String? { pendingUpdate?.error }
+    var retryOpening: @MainActor () -> Void = {}
     var activeChatKey: @MainActor () -> String? = { nil }
 
     private func restoreCalendarStyle() {
@@ -120,9 +121,9 @@ final class ChatModel {
         if case .reviewInvite = screen { screen = .loading }
         participantCount = conversation.remoteParticipantIdentifiers.count + 1
         let key = ConversationStore.key(for: conversation)
+        loadRevision += 1
         if conversationKey != key {
             screen = .loading
-            loadRevision += 1
             lastAvailability = nil
             presentation = PlanPresentation()
             pendingUpdate = nil
@@ -189,7 +190,11 @@ final class ChatModel {
     /// Works out what to show: review a bubble, this chat's group, or the
     /// "start" screen.
     func load() async {
-        guard case .signedIn = auth.state, let token = TokenStore.read() else { return }
+        guard case .signedIn = auth.state else { return }
+        guard let token = TokenStore.read() else {
+            await auth.restore()
+            return
+        }
         let revision = loadRevision
         do {
             if let code = pendingPlanCode {
@@ -232,6 +237,7 @@ final class ChatModel {
                 screen = .start
             }
         } catch APIError.notSignedIn {
+            guard revision == loadRevision else { return }
             await auth.signOut()
         } catch APIError.notFound(let message) {
             guard revision == loadRevision else { return }
@@ -669,6 +675,11 @@ final class ChatModel {
         await reloadRange()
     }
 
+    func refreshCalendar() async {
+        guard !isChangingRange else { return }
+        await reloadRange()
+    }
+
     /// Loads the new day or week for the group on screen, keeping the current
     /// one visible meanwhile.
     private func reloadRange() async {
@@ -676,16 +687,17 @@ final class ChatModel {
         isChangingRange = true
         defer { isChangingRange = false }
         do {
-            try await showGlance(groupId: current.group.id, token: token)
+            try await showGlance(groupId: current.group.id, token: token, refreshing: true)
         } catch APIError.notSignedIn {
             await auth.signOut()
         } catch {
+            guard case .glance = screen else { return }
             screen = .problem(error.localizedDescription)
         }
     }
 
     /// The day or week in `range`.
-    private func showGlance(groupId: String, token: String) async throws {
+    private func showGlance(groupId: String, token: String, refreshing: Bool = false) async throws {
         let requested = range
         let revision = loadRevision
         let availability: Availability
@@ -698,6 +710,9 @@ final class ChatModel {
         guard revision == loadRevision else { return }
         // Tapping ‹ › quickly: only show the answer for the latest request.
         guard requested == range else { return }
+        if refreshing {
+            guard case .glance(let visible) = screen, visible.group.id == groupId else { return }
+        }
         lastAvailability = availability
         screen = .glance(availability)
     }

@@ -102,3 +102,39 @@ struct InviteDestinationTests {
         #expect(InviteDestination(code: "AbC", memberships: [membership]) == .calendar(groupId: "group"))
     }
 }
+
+extension GlanceTests {
+    private func plan(_ id: String, _ from: Double, _ to: Double) -> Availability.Plan {
+        .init(id: id, shareCode: id, originalStart: at(from), title: id,
+              start: at(from), end: at(to), location: nil, repeatLabel: nil,
+              color: .init(hex: "#41688C", text: "#FFFFFF"), goingCount: 1, myResponse: nil)
+    }
+
+    private func clusters(_ plans: [Availability.Plan]) -> [PlanCluster] {
+        PlanCluster.layout(plans, from: midnight, to: at(24), minimumDuration: 1260)
+    }
+
+    @Test func sameStartGetsSeparateLanes() {
+        let groups = clusters([plan("b", 2, 4), plan("a", 2, 3), plan("c", 2, 5)])
+        #expect(groups.count == 1)
+        #expect(groups.first?.width == 3)
+        #expect(groups.first?.entries.map(\.id) == ["a", "b", "c"])
+    }
+
+    @Test func overlappingChainReusesFreeLane() {
+        let groups = clusters([plan("a", 2, 4), plan("b", 3, 5), plan("c", 4, 6)])
+        #expect(groups.first?.entries.map(\.lane) == [0, 1, 0])
+    }
+
+    @Test func adjacentAndOvernightPlansRespectDayBoundary() {
+        let groups = clusters([plan("a", -1, 2), plan("b", 2, 4), plan("c", 23, 25), plan("d", 24, 26)])
+        #expect(groups.map(\.width) == [1, 1, 1])
+        #expect(groups.first?.start == midnight)
+        #expect(groups.last?.end == at(24))
+    }
+
+    @Test func tinyBlocksDoNotCoverEachOther() {
+        let groups = clusters([plan("a", 1, 1.1), plan("b", 1.2, 1.5)])
+        #expect(groups.first?.width == 2)
+    }
+}
