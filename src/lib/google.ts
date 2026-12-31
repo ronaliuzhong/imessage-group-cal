@@ -1,3 +1,4 @@
+import { conflicts, editBusyBlocks, type BusyEvent, type EditExclusion } from "./edit-busy";
 import type { WriteResult } from "@/lib/calendar-events";
 import { cache } from "react";
 import { prisma } from "@/lib/db";
@@ -156,11 +157,30 @@ export const listCalendars = cache(async (userId: string): Promise<UserCalendar[
   }));
 });
 
+// Edit checks ask only whether the proposed interval conflicts. Expand
+// recurring events on the app calendar so adjacent dates remain visible.
+async function otherEventBusy(userId: string, skip: EditExclusion, start: Date, end: Date) {
+  const params = new URLSearchParams({
+    timeMin: start.toISOString(), timeMax: end.toISOString(), singleEvents: "true",
+    fields: "nextPageToken,timeZone,items(id,recurringEventId,originalStartTime(dateTime),start(date,dateTime),end(date,dateTime),transparency,status)",
+  });
+  for (;;) {
+    const url = CALENDAR_API + "/calendars/" + encodeURIComponent(skip.calendarId) + "/events?" + params;
+    const res = await googleFetch(userId, url, { cache: "no-store" });
+    if (!res.ok) throw new Error("Calendar edit check failed: " + res.status);
+    const data: { items?: BusyEvent[]; timeZone: string; nextPageToken?: string } = await res.json();
+    if (data.items?.some(event => conflicts(event, skip, start, end, data.timeZone))) return true;
+    if (!data.nextPageToken) return false;
+    params.set("pageToken", data.nextPageToken);
+  }
+}
+
 // Busy time ranges across all of the user's included calendars.
 export async function getBusyBlocks(
   userId: string,
   timeMin: Date,
   timeMax: Date,
+  editing?: { exclude?: EditExclusion },
 ): Promise<BusyBlock[]> {
   const calendars = await listCalendars(userId);
   const calendarIds = calendars
@@ -188,6 +208,10 @@ export async function getBusyBlocks(
 
   // Overlapping blocks from different calendars are fine: the availability
   // math treats "busy on any calendar" as busy.
+  if (editing) {
+    return editBusyBlocks(data.calendars, calendarIds.length, editing.exclude,
+      skip => otherEventBusy(userId, skip, timeMin, timeMax));
+  }
   return Object.entries(data.calendars).flatMap(([calendarId, calendar]) => {
     if (calendar.errors?.length) {
       // One broken calendar (e.g. one that was just deleted) shouldn't hide the rest.

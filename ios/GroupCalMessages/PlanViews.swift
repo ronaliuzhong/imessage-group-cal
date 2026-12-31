@@ -17,6 +17,7 @@ struct ProposeForm: View {
     let repeatingEdit: RepeatingEdit?
     /// The calendar on screen, for the "busy then" warning.
     let availability: Availability?
+    let originalPlan: PlanSummary?
     let onSend: (PlanDraft, EditScope) -> Void
     let onCancel: () -> Void
 
@@ -44,6 +45,7 @@ struct ProposeForm: View {
         initialRepeat: RepeatRule? = nil,
         repeatingEdit: RepeatingEdit? = nil,
         availability: Availability?,
+        originalPlan: PlanSummary? = nil,
         onSend: @escaping (PlanDraft, EditScope) -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -53,6 +55,7 @@ struct ProposeForm: View {
         self.initialRepeat = initialRepeat
         self.repeatingEdit = repeatingEdit
         self.availability = availability
+        self.originalPlan = originalPlan
         self.onSend = onSend
         self.onCancel = onCancel
         _title = State(initialValue: initialTitle)
@@ -175,9 +178,42 @@ struct ProposeForm: View {
         }
     }
 
+    @State private var editResult: APIClient.EditCheck?
+
     @ViewBuilder private var busyWarning: some View {
-        if let availability, let busy = availability.busyMembers(from: start, to: window.end) {
-            let firstOnly = currentRepeat != nil ? " (first occurrence only)" : ""
+        let firstOnly = currentRepeat != nil ? " (first occurrence only)" : ""
+        if let plan = originalPlan {
+            if start != plan.start || window.end != plan.end {
+                let interval = DateInterval(start: start, end: window.end)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let result = editResult {
+                        if !result.busyNames.isEmpty {
+                            Label("Busy during some or all of this\(firstOnly): " + result.busyNames.joined(separator: ", "),
+                                  systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        } else if !result.incomplete {
+                            Label("Everyone’s free then" + firstOnly, systemImage: "checkmark.circle").foregroundStyle(.tint)
+                        }
+                        if result.incomplete {
+                            Text("Couldn’t check all calendars.").foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Text("Checking availability…").foregroundStyle(.secondary)
+                    }
+                }
+                .font(.subheadline)
+                .task(id: interval) {
+                    editResult = nil
+                    do {
+                        try await Task.sleep(for: .milliseconds(350))
+                        guard let token = TokenStore.read() else { throw APIError.notSignedIn }
+                        let result = try await APIClient().checkEdit(plan, start: interval.start, end: interval.end, token: token)
+                        if !Task.isCancelled { editResult = result }
+                    } catch {
+                        if !Task.isCancelled { editResult = .init(busyNames: [], incomplete: true) }
+                    }
+                }
+            }
+        } else if let availability, let busy = availability.busyMembers(from: start, to: window.end) {
             if availability.connectedMembers.isEmpty {
                 EmptyView()
             } else if busy.isEmpty {

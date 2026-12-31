@@ -165,7 +165,8 @@ struct MessagesRootView: View {
                 initialMinutes: Int(plan.end.timeIntervalSince(plan.start) / 60),
                 initialRepeat: plan.repeat,
                 repeatingEdit: plan.repeats ? .init(isFirstDate: plan.isFirstDate) : nil,
-                availability: model.lastAvailability,
+                availability: nil,
+                originalPlan: plan,
                 onSend: { draft, scope in Task { await model.saveEdit(draft, scope: scope) } },
                 onCancel: { model.cancelEdit() }
             )
