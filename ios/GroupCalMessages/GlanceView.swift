@@ -109,8 +109,6 @@ struct GlanceContent: View {
                 .accessibilityLabel("Refresh calendar")
                 .disabled(isChangingRange)
                 Menu {
-                    Button("Today") { onJump(.now) }
-                    Divider()
                     Button("Leave group…", role: .destructive) { confirmingLeave = true }
                     Divider()
                     Button("Sign out", action: onSignOut)
@@ -141,7 +139,7 @@ struct GlanceContent: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 RangeNavigator(span: span, range: range, canGoBack: canGoBack, isLoading: isChangingRange,
-                               onMove: onMove, onPickDate: onPickDate, onSpan: onSpan)
+                               onMove: onMove, onPickDate: onPickDate, onToday: { onJump(.now) }, onSpan: onSpan)
                 OverlapGrid(availability: availability, range: range, span: span, viewportHeight: calendarHeight,
                             onTapTime: { onPropose($0, nil) },
                             onPickRange: { start, end in onPropose(start, Int(end.timeIntervalSince(start) / 60)) },
@@ -364,19 +362,13 @@ private struct RangeNavigator: View {
     let isLoading: Bool
     let onMove: (Int) -> Void
     let onPickDate: () -> Void
+    let onToday: () -> Void
     let onSpan: (ChatModel.Span) -> Void
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                navigation.fixedSize()
-                Spacer(minLength: 0)
-                SpanPicker(span: span, onSpan: onSpan).frame(width: 128)
-            }
-            VStack {
-                navigation
-                SpanPicker(span: span, onSpan: onSpan)
-            }
+        VStack(spacing: 6) {
+            navigation
+            SpanPicker(span: span, onSpan: onSpan)
         }
     }
 
@@ -397,7 +389,15 @@ private struct RangeNavigator: View {
             .disabled(isLoading)
             Button { onMove(1) } label: { Image(systemName: "chevron.right") }
                 .accessibilityLabel(span == .day ? "Next day" : "Next week")
+            Spacer(minLength: 0)
             if isLoading { ProgressView().controlSize(.small) }
+            if canGoBack {
+                Button("Today", action: onToday)
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 6)
+                    .frame(minHeight: 36)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
         }
     }
 

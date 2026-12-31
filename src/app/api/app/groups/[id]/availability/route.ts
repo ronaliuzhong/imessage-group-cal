@@ -1,6 +1,8 @@
 import { groupSummary, jsonError, withAppUser } from "@/lib/app-api";
 import { computeSegments } from "@/lib/availability";
 import { loadMembersBusy } from "@/lib/calendar-data";
+import { getBusyBlocks } from "@/lib/google";
+import { findOccurrence } from "@/lib/plan-occurrences";
 import { prisma } from "@/lib/db";
 import { loadCalendarPlans, type CalendarPlan } from "@/lib/plans";
 
@@ -60,6 +62,44 @@ export async function GET(request: Request, ctx: RouteContext<"/api/app/groups/[
     // Same answer for "not a member" and "no such group", like the website.
     if (!group || !group.members.some((m) => m.userId === user.id)) {
       return jsonError("Group not found.", 404);
+    }
+
+    // An edit needs a yes/no answer for one proposed interval, not the
+    // calendars or event identifiers used to derive it.
+    const editing = params.get("editing");
+    if (editing) {
+      const original = new Date(params.get("originalStart") ?? "");
+      if (Number.isNaN(original.getTime()) || end.getTime() - start.getTime() > 86400000) {
+        return jsonError("Invalid edit interval.", 400);
+      }
+      const plan = await prisma.plan.findFirst({
+        where: { id: editing, groupId: id, cancelledAt: null },
+        include: {
+          exceptions: true,
+          rsvps: { include: { user: { select: { appCalendarId: true } } } },
+          occurrenceRsvps: { where: { originalStart: original }, include: { user: { select: { appCalendarId: true } } } },
+        },
+      });
+      if (!plan || !findOccurrence(plan, plan.exceptions, original)) return jsonError("Plan not found.", 404);
+      const checks = await Promise.allSettled(group.members.map(async ({ user: member }) => {
+        const series = plan.rsvps.find(r => r.userId === member.id);
+        const date = plan.occurrenceRsvps.find(r => r.userId === member.id);
+        const calendarId = (date ?? series)?.user.appCalendarId;
+        const skip = calendarId && (series?.googleEventId || date?.googleEventId) ? {
+          calendarId, eventId: series?.googleEventId ?? null,
+          standaloneId: date?.googleEventId ?? null, originalStart: original,
+        } : undefined;
+        const blocks = await getBusyBlocks(member.id, start, end, { exclude: skip });
+        return blocks.some(b => Date.parse(b.start) < end.getTime() && Date.parse(b.end) > start.getTime());
+      }));
+      return Response.json({
+        busyNames: group.members.flatMap(({ user: member }, index) => {
+          const check = checks[index];
+          return check.status === "fulfilled" && check.value
+            ? [member.id === user.id ? "You" : member.name ?? member.email] : [];
+        }),
+        incomplete: checks.some(check => check.status === "rejected"),
+      });
     }
 
     const now = new Date();

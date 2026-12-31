@@ -321,6 +321,23 @@ struct APIClient {
         return try await send(authorized(URLRequest(url: url), token: token))
     }
 
+    struct EditCheck: Decodable, Sendable {
+        let busyNames: [String]
+        let incomplete: Bool
+    }
+
+    func checkEdit(_ plan: PlanSummary, start: Date, end: Date, token: String) async throws -> EditCheck {
+        let iso = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
+        var url = baseURL.appending(path: "api/app/groups/\(plan.groupId)/availability")
+        url.append(queryItems: [
+            URLQueryItem(name: "start", value: start.formatted(iso)),
+            URLQueryItem(name: "end", value: end.formatted(iso)),
+            URLQueryItem(name: "editing", value: plan.id),
+            URLQueryItem(name: "originalStart", value: plan.originalStart.formatted(iso)),
+        ])
+        return try await send(authorized(URLRequest(url: url), token: token))
+    }
+
     /// Proposes a plan in a group (optionally repeating). You're marked as
     /// going and it's added to your Google Calendar.
     func proposePlan(groupId: String, _ draft: PlanDraft, token: String) async throws -> PlanSummary {

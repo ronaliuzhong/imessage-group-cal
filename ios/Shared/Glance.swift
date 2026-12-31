@@ -33,8 +33,7 @@ extension Availability {
         return .free(until: last == segments.count - 1 ? nil : until)
     }
 
-    /// Who's busy at any point between `start` and `end` (for "Sam is busy
-    /// then" when proposing a time). Nil if that time isn't loaded.
+    /// Who's busy during a new proposal. Nil if that time isn't loaded.
     func busyMembers(from start: Date, to end: Date) -> [Member]? {
         guard let first = segments.first, let last = segments.last,
               first.start <= start, last.end >= end
