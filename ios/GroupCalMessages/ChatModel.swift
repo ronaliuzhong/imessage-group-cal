@@ -45,6 +45,7 @@ final class ChatModel {
     private(set) var participantCount = 1
     /// Your groups, offered on the start screen so a chat Coucal doesn't
     /// recognize can be linked instead of starting a duplicate.
+    private(set) var groupLookupFailed = false
     private(set) var existingGroups: [GroupListItem] = []
     /// The calendar last shown, for "Sam is busy then" while proposing.
     private(set) var lastAvailability: Availability?
@@ -248,8 +249,20 @@ final class ChatModel {
                         lastAvailability = nil
                     }
                 }
-                let groups = (try? await api.myGroups(token: token)) ?? []
+                let groups: [GroupListItem]
+                do {
+                    groups = try await api.myGroups(token: token)
+                } catch APIError.notSignedIn {
+                    throw APIError.notSignedIn
+                } catch {
+                    guard revision == loadRevision else { return }
+                    existingGroups = []
+                    groupLookupFailed = true
+                    screen = .start
+                    return
+                }
                 guard revision == loadRevision else { return }
+                groupLookupFailed = false
                 if let key = conversationKey,
                    let id = links.migrateLink(for: key, memberOf: groups.map(\.id)) {
                     try await showGlance(groupId: id, token: token)

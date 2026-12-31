@@ -76,6 +76,8 @@ struct MessagesRootView: View {
             StartPanel(
                 isOneOnOne: model.isOneOnOne,
                 existingGroups: model.existingGroups,
+                groupLookupFailed: model.groupLookupFailed,
+                retryGroups: { Task { await model.load() } },
                 onStart: { model.beginStart() },
                 onLink: { group in Task { await model.link(to: group) } }
             )
@@ -246,7 +248,7 @@ struct ExtensionAppearance: ViewModifier {
     }
 }
 
-private struct GroupActionStyle: ButtonStyle {
+struct GroupActionStyle: ButtonStyle {
     var outlined = false
     @Environment(\.colorScheme) private var scheme
 
@@ -281,6 +283,8 @@ private struct SharingNotice: View {
 private struct StartPanel: View {
     let isOneOnOne: Bool
     let existingGroups: [GroupListItem]
+    let groupLookupFailed: Bool
+    let retryGroups: () -> Void
     let onStart: () -> Void
     let onLink: (GroupListItem) -> Void
     @State private var showingGroups = false
@@ -296,13 +300,17 @@ private struct StartPanel: View {
                             .font(.headline)
                         Button(isOneOnOne ? "Start Coucal & send invite" : "Start Coucal in this chat", action: onStart)
                             .buttonStyle(GroupActionStyle())
-                        if !existingGroups.isEmpty {
+                        if groupLookupFailed {
+                            Text("Couldn’t load your existing groups.").font(.footnote)
+                            Button("Try again", action: retryGroups)
+                                .buttonStyle(GroupActionStyle(outlined: true))
+                        } else if !existingGroups.isEmpty {
                             Button { showingGroups = true } label: {
                                 Label("Link an existing group", systemImage: "link")
                             }
                             .buttonStyle(GroupActionStyle(outlined: true))
                         }
-                        Text("Already invited? Tap the invite in this chat.")
+                        Text("Already invited? Tap the Coucal invite bubble in your conversation.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }

@@ -44,27 +44,37 @@ struct CancellationView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                Text(title).font(.headline)
-                Text(result)
-                Text("Undoing also notifies this chat.").font(.footnote).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.title2.bold())
+                    Text(result).font(.subheadline)
+                }
                 if let error { Text(error).foregroundStyle(.red) }
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     if context.date < expiresAt {
                         Button("Undo cancellation", action: onUndo)
-                            .buttonStyle(.borderedProminent)
-                        Text(timerInterval: context.date...expiresAt, countsDown: true)
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(.secondary)
+                            .buttonStyle(GroupActionStyle())
+                        HStack {
+                            Text("Undoing notifies this chat.")
+                            Spacer()
+                            Text(timerInterval: context.date...expiresAt, countsDown: true)
+                                .monospacedDigit()
+                                .fixedSize()
+                        }
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                     } else {
                         Text("Undo has expired.").foregroundStyle(.secondary)
                     }
                 }
-                Button("Back to calendar", action: onBack)
+                Button(action: onBack) {
+                    Label("Back to calendar", systemImage: "chevron.left")
+                        .frame(minHeight: 44)
+                }
             }
-            .multilineTextAlignment(.center)
             .padding()
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .modifier(ExtensionAppearance())
     }
 }
