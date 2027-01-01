@@ -72,6 +72,13 @@ on physical phones before checking off the corresponding behavior.
   “8 of 12 free”. Account for missing availability separately. Revisit
   highlighting shared free time only if users struggle to find it.
 
+#### Post-beta calendar improvements
+
+- [ ] Keep **Today** visible beside the date even when viewing the current
+  day or week. Build 5 hides it in those views.
+- [ ] Let users drag an existing Coucal plan to a new time on the calendar.
+  Preserve the gestures for scrolling and selecting a new time range.
+
 #### Product follow-up
 
 - [ ] **Calendar navigation speed.** During beta, measure time to usable
@@ -203,6 +210,9 @@ whose calendar isn't connected.
   edge, and add handles to adjust a picked time range.
 
 ## Testing plan
+
+**Build 5 · December 31, 2026.** Internal regression tests are passing so
+far. The two calendar improvements above are deferred until after beta.
 
 Decided 2026-09-26: **skip a separate web test** and go straight to building
 and testing the iMessage extension. It's the real product, and it runs on
