@@ -105,3 +105,32 @@ struct PlanCluster: Identifiable {
         return groups
     }
 }
+
+/// One in-memory week, reused only for nearby navigation.
+struct WeekSnapshot {
+    let userID: String
+    let week: DateInterval
+    let data: Availability
+    let fetchedAt: TimeInterval
+
+    func value(userID: String, groupID: String, range: DateInterval,
+               now: TimeInterval) -> Availability? {
+        guard self.userID == userID, data.group.id == groupID,
+              now >= fetchedAt, now - fetchedAt < 30,
+              range.start >= week.start, range.end <= week.end else { return nil }
+        return clipped(to: range)
+    }
+
+    func clipped(to range: DateInterval) -> Availability {
+        if range == week { return data }
+        return Availability(group: data.group, members: data.members,
+            segments: data.segments.compactMap { segment in
+                let start = max(segment.start, range.start)
+                let end = min(segment.end, range.end)
+                guard start < end else { return nil }
+                return .init(start: start, end: end, busyMemberIds: segment.busyMemberIds)
+            },
+            plans: data.plans.filter { $0.start < range.end && $0.end > range.start },
+            upcoming: data.upcoming)
+    }
+}

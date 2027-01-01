@@ -138,3 +138,21 @@ extension GlanceTests {
         #expect(groups.first?.width == 2)
     }
 }
+
+extension GlanceTests {
+    @Test func snapshotScopeAndBoundaries() {
+        let snapshot = WeekSnapshot(userID: "you", week: .init(start: at(0), end: at(24)),
+                                    data: availability, fetchedAt: 100)
+        func read(_ user: String = "you", _ group: String = "g", _ now: Double = 101,
+                  end: Double = 12) -> Availability? {
+            snapshot.value(userID: user, groupID: group, range: .init(start: at(10), end: at(end)), now: now)
+        }
+        #expect(read()?.segments.count == 2)
+        #expect(read()?.segments.first?.start == at(10))
+        #expect(read(end: 11.5)?.segments.last?.end == at(11.5))
+        #expect(read("sam") == nil)
+        #expect(read("you", "other") == nil)
+        #expect(read("you", "g", 130) == nil)
+        #expect(read(end: 25) == nil)
+    }
+}

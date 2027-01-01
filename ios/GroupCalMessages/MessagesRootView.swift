@@ -1,3 +1,4 @@
+import OSLog
 import AuthenticationServices
 import SwiftUI
 
@@ -199,6 +200,7 @@ private struct OpeningProgress: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(ExtensionAppearance())
         .task(id: attempt) {
+            startupLog.notice("Opening view started")
             do {
                 try await Task.sleep(for: .seconds(8))
                 slow = true

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeSegments } from "./availability";
+import { computeSegments, loadPlanWindows } from "./availability";
 
 // Helper: a timestamp on a fixed test day, e.g. at("09:30").
 const at = (hhmm: string) => Date.parse(`2026-10-01T${hhmm}:00Z`);
@@ -96,5 +96,25 @@ describe("computeSegments", () => {
     expect(result[0].start).toBe(at("08:00"));
     expect(result.at(-1)!.end).toBe(at("18:00"));
     for (let i = 1; i < result.length; i++) expect(result[i].start).toBe(result[i - 1].end);
+  });
+});
+
+describe("plan windows", () => {
+  const date = (t: string) => new Date(at(t));
+  it("fetches overlapping windows once and keeps boundary and spanning plans correct", async () => {
+    const before = block("08:00", "10:00");
+    const both = block("09:00", "13:00");
+    const after = block("12:00", "14:00");
+    const calls: Date[][] = [];
+    const result = await loadPlanWindows(date("08:00"), date("12:00"), date("10:00"), date("14:00"),
+      async (a,b) => { calls.push([a,b]); return [before,both,after]; });
+    expect(calls).toEqual([[date("08:00"), date("14:00")]]);
+    expect(result).toEqual([[before,both],[both,after]]);
+  });
+  it("does not load intervening dates when jumping ahead", async () => {
+    const calls: Date[][] = [];
+    await loadPlanWindows(date("17:00"), date("19:00"), date("10:00"), date("12:00"),
+      async (a,b) => { calls.push([a,b]); return []; });
+    expect(calls).toEqual([[date("17:00"),date("19:00")],[date("10:00"),date("12:00")]]);
   });
 });

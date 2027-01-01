@@ -15,7 +15,18 @@ final class AuthModel {
         case unreachable(String)
     }
 
-    private(set) var state: State = .loading
+    @ObservationIgnored private var verifiedToken: String?
+    private(set) var state: State = .loading {
+        didSet {
+            if case .signedIn = state { return }
+            verifiedToken = nil
+        }
+    }
+
+    func hasVerifiedSession(_ token: String) -> Bool {
+        if case .signedIn = state { return verifiedToken == token }
+        return false
+    }
     /// Shown under the sign-in button when a sign-in fails.
     private(set) var signInError: String?
     private(set) var isSigningIn = false
@@ -31,6 +42,7 @@ final class AuthModel {
         do {
             let me = try await api.me(token: token)
             guard !Task.isCancelled, TokenStore.read() == token else { return }
+            verifiedToken = token
             state = .signedIn(me)
         } catch APIError.notSignedIn {
             guard !Task.isCancelled, TokenStore.read() == token else { return }
@@ -68,7 +80,10 @@ final class AuthModel {
 
             let token = try await api.exchange(code: code, verifier: pkce.verifier)
             TokenStore.save(token)
-            state = .signedIn(try await api.me(token: token))
+            let me = try await api.me(token: token)
+            guard TokenStore.read() == token else { return }
+            verifiedToken = token
+            state = .signedIn(me)
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             // They closed the window: nothing to report.
         } catch {

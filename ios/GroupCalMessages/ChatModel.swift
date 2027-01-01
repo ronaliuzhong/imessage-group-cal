@@ -71,7 +71,13 @@ final class ChatModel {
     private let api = APIClient()
     private var conversationKey: String?
     // Invalidate in-flight calendar requests when navigating or starting cancellation.
-    private var loadRevision = 0
+    private var snapshot: WeekSnapshot?
+    private var loadRevision = 0 {
+        didSet {
+            snapshot = nil
+            isChangingRange = false
+        }
+    }
     /// Set when Coucal was opened by tapping an invite bubble.
     private var pendingInviteCode: String?
     /// Set when Coucal was opened by tapping a plan bubble.
@@ -144,8 +150,16 @@ final class ChatModel {
             planSession = nil
         } else {
             if let message = conversation.selectedMessage { noteBubble(message) }
+            // A linked chat always fetches fresh, authenticated availability.
+            // Only skip /me when this process already verified this exact session.
+            if conversation.selectedMessage == nil, case .signedIn(let me) = auth.state,
+               let token = TokenStore.read(), auth.hasVerifiedSession(token),
+               ConversationStore(userID: me.user.id).groupId(for: key) != nil {
+                await load()
+                return
+            }
             await auth.restore()
-            guard revision == loadRevision else { return }
+            guard revision == loadRevision, !Task.isCancelled else { return }
         }
         await load()
     }
@@ -194,6 +208,7 @@ final class ChatModel {
     private var loadedUserID: String?
 
     func load() async {
+        loadRevision += 1
         guard case .signedIn(let me) = auth.state else { return }
         if loadedUserID != me.user.id {
             loadedUserID = me.user.id
@@ -202,7 +217,7 @@ final class ChatModel {
             screen = .loading
         }
         let links = ConversationStore(userID: me.user.id)
-        guard let token = TokenStore.read() else {
+        guard let token = TokenStore.read(), auth.hasVerifiedSession(token) else {
             await auth.restore()
             return
         }
@@ -688,15 +703,17 @@ final class ChatModel {
 
     func setSpan(_ newSpan: Span) async {
         guard newSpan != span else { return }
-        navigation.span = newSpan
-        await reloadRange()
+        var next = navigation
+        next.span = newSpan
+        await reloadRange(to: next)
     }
 
     /// ‹ and ›: one day or one week at a time, never before today.
     func move(by step: Int) async {
         guard step > 0 || canGoBack else { return }
-        navigation.move(by: step)
-        await reloadRange()
+        var next = navigation
+        next.move(by: step)
+        await reloadRange(to: next)
     }
 
     var selectedDay: Date { max(navigation.selectedDay ?? .now, .now) }
@@ -716,8 +733,13 @@ final class ChatModel {
     }
 
     func jump(to date: Date) async {
-        guard navigation.jump(to: date) else { return }
-        await reloadRange()
+        guard !isChangingRange else { return }
+        var next = navigation
+        guard next.jump(to: date) else {
+            navigation = next
+            return
+        }
+        await reloadRange(to: next)
     }
 
     func refreshCalendar() async {
@@ -727,12 +749,14 @@ final class ChatModel {
 
     /// Loads the new day or week for the group on screen, keeping the current
     /// one visible meanwhile.
-    private func reloadRange() async {
-        guard case .glance(let current) = screen, let token = TokenStore.read() else { return }
+    private func reloadRange(to target: CalendarNavigation? = nil) async {
+        guard !isChangingRange, case .glance(let current) = screen,
+              let token = TokenStore.read(), auth.hasVerifiedSession(token) else { return }
+        let revision = loadRevision
         isChangingRange = true
-        defer { isChangingRange = false }
+        defer { if revision == loadRevision { isChangingRange = false } }
         do {
-            try await showGlance(groupId: current.group.id, token: token, refreshing: true)
+            try await showGlance(groupId: current.group.id, token: token, refreshing: true, target: target)
         } catch APIError.notSignedIn {
             await auth.signOut()
         } catch {
@@ -741,23 +765,44 @@ final class ChatModel {
         }
     }
 
-    /// The day or week in `range`.
-    private func showGlance(groupId: String, token: String, refreshing: Bool = false) async throws {
-        let requested = range
+    private func showGlance(groupId: String, token: String, refreshing: Bool = false,
+                            target: CalendarNavigation? = nil) async throws {
+        guard case .signedIn(let me) = auth.state, auth.hasVerifiedSession(token) else { return }
+        let desired = target ?? navigation
+        let now = Date.now
+        let requested = desired.range(now: now)
         let revision = loadRevision
+        func stillCurrent() -> Bool {
+            guard revision == loadRevision, !Task.isCancelled, auth.hasVerifiedSession(token),
+                  TokenStore.read() == token else { return false }
+            if !refreshing { return true }
+            guard case .glance(let visible) = screen else { return false }
+            return visible.group.id == groupId
+        }
         let availability: Availability
-        do {
-            availability = try await api.availability(groupId: groupId, from: requested.start, to: requested.end, token: token)
-        } catch {
-            guard revision == loadRevision else { return }
-            throw error
+        if target != nil, stillCurrent(),
+           let cached = snapshot?.value(userID: me.user.id, groupID: groupId,
+                                        range: requested, now: ProcessInfo.processInfo.systemUptime) {
+            availability = cached
+        } else {
+            var week = desired
+            week.span = .week
+            let window = week.range(now: now)
+            snapshot = nil
+            do {
+                let data = try await api.availability(groupId: groupId, from: window.start,
+                                                      to: window.end, token: token)
+                guard stillCurrent() else { return }
+                let fresh = WeekSnapshot(userID: me.user.id, week: window, data: data,
+                                         fetchedAt: ProcessInfo.processInfo.systemUptime)
+                snapshot = fresh
+                availability = fresh.clipped(to: requested)
+            } catch {
+                guard stillCurrent() else { return }
+                throw error
+            }
         }
-        guard revision == loadRevision else { return }
-        // Tapping ‹ › quickly: only show the answer for the latest request.
-        guard requested == range else { return }
-        if refreshing {
-            guard case .glance(let visible) = screen, visible.group.id == groupId else { return }
-        }
+        navigation = desired
         lastAvailability = availability
         screen = .glance(availability)
     }

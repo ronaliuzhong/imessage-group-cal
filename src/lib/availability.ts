@@ -53,3 +53,16 @@ export function computeSegments(
   }
   return segments;
 }
+
+// Reuse one plan query for overlapping windows. Never expand the gap between
+// the current month and a distant date selected in the date picker.
+export async function loadPlanWindows<T extends { start: string; end: string }>(
+  start: Date, end: Date, now: Date, until: Date,
+  load: (from: Date, to: Date) => Promise<T[]>,
+): Promise<[T[], T[]]> {
+  if (start >= until || end <= now) return Promise.all([load(start, end), load(now, until)]);
+  const plans = await load(start < now ? start : now, end > until ? end : until);
+  const within = (a: Date, b: Date) =>
+    plans.filter(p => Date.parse(p.start) < b.getTime() && Date.parse(p.end) > a.getTime());
+  return [within(start, end), within(now, until)];
+}

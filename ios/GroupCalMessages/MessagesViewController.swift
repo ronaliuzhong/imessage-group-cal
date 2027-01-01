@@ -1,5 +1,8 @@
+import OSLog
 import Messages
 import SwiftUI
+
+let startupLog = Logger(subsystem: "Coucal", category: "Startup")
 
 /// The iMessage extension's entry point: Messages creates this when someone
 /// opens Coucal in a conversation. The screens themselves are SwiftUI
@@ -13,11 +16,13 @@ final class MessagesViewController: MSMessagesAppViewController {
         opening = Task { [model] in
             guard !Task.isCancelled else { return }
             await model.activate(in: conversation)
+            startupLog.notice("Activation returned")
         }
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        startupLog.notice("Controller loaded")
         model.retryOpening = { [weak self] in
             guard let self, let chat = self.activeConversation else { return }
             self.open(chat)
@@ -49,12 +54,20 @@ final class MessagesViewController: MSMessagesAppViewController {
         host.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.addSubview(host.view)
         host.didMove(toParent: self)
+        startupLog.notice("SwiftUI attached")
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        let empty = view.bounds.isEmpty
+        startupLog.notice("View appeared, empty bounds: \(empty, privacy: .public)")
     }
 
     /// Runs each time Coucal opens in a conversation, including by tapping
     /// one of its bubbles.
     override func willBecomeActive(with conversation: MSConversation) {
         super.willBecomeActive(with: conversation)
+        startupLog.notice("Activation requested")
         open(conversation)
     }
 

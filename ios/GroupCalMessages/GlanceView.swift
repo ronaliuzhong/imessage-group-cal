@@ -140,6 +140,7 @@ struct GlanceContent: View {
             VStack(alignment: .leading, spacing: 6) {
                 RangeNavigator(span: span, range: range, canGoBack: canGoBack, isLoading: isChangingRange,
                                onMove: onMove, onPickDate: onPickDate, onToday: { onJump(.now) }, onSpan: onSpan)
+                    .disabled(isChangingRange)
                 OverlapGrid(availability: availability, range: range, span: span, viewportHeight: calendarHeight,
                             onTapTime: { onPropose($0, nil) },
                             onPickRange: { start, end in onPropose(start, Int(end.timeIntervalSince(start) / 60)) },
@@ -147,6 +148,7 @@ struct GlanceContent: View {
                                 guard !isChangingRange, step > 0 || canGoBack else { return }
                                 onMove(step)
                             })
+                    .allowsHitTesting(!isChangingRange)
                     .opacity(isChangingRange ? 0.5 : 1)
                 Text("Tap a time or hold and drag to pick a range.")
                     .font(.footnote)

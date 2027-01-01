@@ -46,13 +46,17 @@ export const getGrantedScopes = cache(async (userId: string) => {
     where: { userId, provider: "google" },
     select: { scope: true },
   });
-  const scopes = account?.scope?.split(" ") ?? [];
+  return grantedScopes(account?.scope);
+});
+
+function grantedScopes(scope: string | null | undefined) {
+  const scopes = scope?.split(" ") ?? [];
   return {
     freeBusy: scopes.includes(FREEBUSY_SCOPE),
     calendarList: scopes.includes(CALENDAR_LIST_SCOPE),
     appCalendar: scopes.includes(APP_CALENDAR_SCOPE),
   };
-});
+}
 
 // A valid access token plus what it's allowed to do. Wrapped in React's
 // cache() so that within one page load we look this up (and refresh it) at
@@ -62,7 +66,7 @@ const getConnection = cache(async (userId: string, forceRefresh = false) => {
   const account = await prisma.account.findFirst({
     where: { userId, provider: "google" },
   });
-  const granted = await getGrantedScopes(userId);
+  const granted = grantedScopes(account?.scope);
   if (!account?.refresh_token || !granted.freeBusy) {
     throw new CalendarNotConnectedError();
   }
@@ -114,37 +118,35 @@ async function googleFetch(
   userId: string,
   url: string | URL,
   init: Omit<RequestInit, "headers"> & { headers?: Record<string, string> } = {},
+  session?: CalendarSession,
 ): Promise<Response> {
   const send = (accessToken: string) =>
     fetch(url, { ...init, headers: { ...init.headers, Authorization: `Bearer ${accessToken}` } });
-  const res = await send((await getConnection(userId)).accessToken);
+  const res = await send((session?.connection ?? await getConnection(userId)).accessToken);
   if (res.status !== 401) return res;
-  return send((await getConnection(userId, true)).accessToken);
+  const refreshed = await getConnection(userId, true);
+  if (session) session.connection = refreshed;
+  return send(refreshed.accessToken);
 }
 
 // All of the user's calendars and whether each counts as busy time.
 // Returns null if they didn't grant the calendar-list permission, in which
 // case only their main calendar is used.
-export const listCalendars = cache(async (userId: string): Promise<UserCalendar[] | null> => {
-  const { canListCalendars } = await getConnection(userId);
+export const listCalendars = cache(async (userId: string) =>
+  calendarsFor(userId, { connection: await getConnection(userId) }),
+);
+
+// Local to one user's lookup. Route handlers cannot rely on React render caching.
+type CalendarSession = { connection: Awaited<ReturnType<typeof getConnection>> };
+
+async function calendarsFor(userId: string, session: CalendarSession): Promise<UserCalendar[] | null> {
+  const { canListCalendars } = session.connection;
   if (!canListCalendars) return null;
 
-  type Item = { id: string; summary?: string; summaryOverride?: string; accessRole: string; primary?: boolean };
-  const items: Item[] = [];
-  let pageToken: string | undefined;
-  do {
-    const url = new URL(`${CALENDAR_API}/users/me/calendarList`);
-    url.searchParams.set("fields", "nextPageToken,items(id,summary,summaryOverride,accessRole,primary)");
-    if (pageToken) url.searchParams.set("pageToken", pageToken);
-    const res = await googleFetch(userId, url, { cache: "no-store" });
-    if (res.status === 401) throw new CalendarNotConnectedError();
-    if (!res.ok) throw new Error(`Google calendarList failed: ${res.status}`);
-    const data: { items?: Item[]; nextPageToken?: string } = await res.json();
-    items.push(...(data.items ?? []));
-    pageToken = data.nextPageToken;
-  } while (pageToken);
-
-  const prefs = await prisma.calendarPreference.findMany({ where: { userId } });
+  const [items, prefs] = await Promise.all([
+    fetchCalendarList(userId, session),
+    prisma.calendarPreference.findMany({ where: { userId } }),
+  ]);
   const choice = new Map(prefs.map((p) => [p.calendarId, p.included]));
 
   return items.map((item) => ({
@@ -155,18 +157,37 @@ export const listCalendars = cache(async (userId: string): Promise<UserCalendar[
     // (a coworker's), holidays and other subscriptions are not.
     included: choice.get(item.id) ?? (Boolean(item.primary) || item.accessRole === "owner"),
   }));
-});
+}
+
+async function fetchCalendarList(userId: string, session: CalendarSession) {
+  type Item = { id: string; summary?: string; summaryOverride?: string; accessRole: string; primary?: boolean };
+  const items: Item[] = [];
+  let pageToken: string | undefined;
+  do {
+    const url = new URL(`${CALENDAR_API}/users/me/calendarList`);
+    url.searchParams.set("fields", "nextPageToken,items(id,summary,summaryOverride,accessRole,primary)");
+    if (pageToken) url.searchParams.set("pageToken", pageToken);
+    const res = await googleFetch(userId, url, { cache: "no-store" }, session);
+    if (res.status === 401) throw new CalendarNotConnectedError();
+    if (!res.ok) throw new Error(`Google calendarList failed: ${res.status}`);
+    const data: { items?: Item[]; nextPageToken?: string } = await res.json();
+    items.push(...(data.items ?? []));
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+
+  return items;
+}
 
 // Edit checks ask only whether the proposed interval conflicts. Expand
 // recurring events on the app calendar so adjacent dates remain visible.
-async function otherEventBusy(userId: string, skip: EditExclusion, start: Date, end: Date) {
+async function otherEventBusy(userId: string, session: CalendarSession, skip: EditExclusion, start: Date, end: Date) {
   const params = new URLSearchParams({
     timeMin: start.toISOString(), timeMax: end.toISOString(), singleEvents: "true",
     fields: "nextPageToken,timeZone,items(id,recurringEventId,originalStartTime(dateTime),start(date,dateTime),end(date,dateTime),transparency,status)",
   });
   for (;;) {
     const url = CALENDAR_API + "/calendars/" + encodeURIComponent(skip.calendarId) + "/events?" + params;
-    const res = await googleFetch(userId, url, { cache: "no-store" });
+    const res = await googleFetch(userId, url, { cache: "no-store" }, session);
     if (!res.ok) throw new Error("Calendar edit check failed: " + res.status);
     const data: { items?: BusyEvent[]; timeZone: string; nextPageToken?: string } = await res.json();
     if (data.items?.some(event => conflicts(event, skip, start, end, data.timeZone))) return true;
@@ -182,7 +203,8 @@ export async function getBusyBlocks(
   timeMax: Date,
   editing?: { exclude?: EditExclusion },
 ): Promise<BusyBlock[]> {
-  const calendars = await listCalendars(userId);
+  const session = { connection: await getConnection(userId) };
+  const calendars = await calendarsFor(userId, session);
   const calendarIds = calendars
     ? calendars.filter((c) => c.included).map((c) => c.id)
     : ["primary"];
@@ -198,7 +220,7 @@ export async function getBusyBlocks(
       items: calendarIds.slice(0, 50).map((id) => ({ id })),
     }),
     cache: "no-store",
-  });
+  }, session);
   if (res.status === 401 || res.status === 403) throw new CalendarNotConnectedError();
   if (!res.ok) throw new Error(`Google freeBusy failed: ${res.status}`);
 
@@ -210,7 +232,7 @@ export async function getBusyBlocks(
   // math treats "busy on any calendar" as busy.
   if (editing) {
     return editBusyBlocks(data.calendars, calendarIds.length, editing.exclude,
-      skip => otherEventBusy(userId, skip, timeMin, timeMax));
+      skip => otherEventBusy(userId, session, skip, timeMin, timeMax));
   }
   return Object.entries(data.calendars).flatMap(([calendarId, calendar]) => {
     if (calendar.errors?.length) {

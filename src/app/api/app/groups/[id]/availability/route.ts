@@ -1,5 +1,5 @@
 import { groupSummary, jsonError, withAppUser } from "@/lib/app-api";
-import { computeSegments } from "@/lib/availability";
+import { computeSegments, loadPlanWindows } from "@/lib/availability";
 import { loadMembersBusy } from "@/lib/calendar-data";
 import { getBusyBlocks } from "@/lib/google";
 import { findOccurrence } from "@/lib/plan-occurrences";
@@ -38,6 +38,7 @@ const appPlan = (p: CalendarPlan) => ({
 // `connected: false` = we can't read their calendar; they're left out of the
 // segments (the app lists them under "Waiting for...").
 export async function GET(request: Request, ctx: RouteContext<"/api/app/groups/[id]/availability">) {
+  const started = performance.now();
   return withAppUser(request, async (user) => {
     const { id } = await ctx.params;
     const params = new URL(request.url).searchParams;
@@ -103,10 +104,17 @@ export async function GET(request: Request, ctx: RouteContext<"/api/app/groups/[
     }
 
     const now = new Date();
-    const [members, plans, soon] = await Promise.all([
-      loadMembersBusy(group.members.map((m) => m.user), start, end),
-      loadCalendarPlans({ viewerId: user.id, groupId: id, timeMin: start, timeMax: end }),
-      loadCalendarPlans({ viewerId: user.id, groupId: id, timeMin: now, timeMax: new Date(now.getTime() + UPCOMING_MS) }),
+    const timings: string[] = [];
+    async function measure<T>(name: string, work: Promise<T>) {
+      const before = performance.now();
+      const value = await work;
+      timings.push(name + ";dur=" + Math.round(performance.now() - before));
+      return value;
+    }
+    const [members, [plans, soon]] = await Promise.all([
+      measure("calendars", loadMembersBusy(group.members.map((m) => m.user), start, end)),
+      measure("plans", loadPlanWindows(start, end, now, new Date(now.getTime() + UPCOMING_MS),
+        (timeMin, timeMax) => loadCalendarPlans({ viewerId: user.id, groupId: id, timeMin, timeMax }))),
     ]);
     const connected = members.filter((m) => m.busy !== null);
     const segments = computeSegments(
@@ -115,7 +123,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/app/groups/[
       end.getTime(),
     );
 
-    return Response.json({
+    const response = Response.json({
       group: await groupSummary(group),
       members: members.map((m) => ({ id: m.id, name: m.name, isYou: m.id === user.id, connected: m.busy !== null })),
       segments: segments.map((s) => ({
@@ -131,5 +139,8 @@ export async function GET(request: Request, ctx: RouteContext<"/api/app/groups/[
         .slice(0, UPCOMING_COUNT)
         .map(appPlan),
     });
+    timings.push("total;dur=" + Math.round(performance.now() - started));
+    response.headers.set("Server-Timing", timings.join(", "));
+    return response;
   });
 }

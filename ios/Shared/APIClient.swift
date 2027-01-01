@@ -1,3 +1,4 @@
+import OSLog
 import Foundation
 
 struct AppUser: Decodable, Equatable, Sendable {
@@ -477,6 +478,12 @@ struct APIClient {
     }()
 
     private func send<T: Decodable>(_ request: URLRequest) async throws -> T {
+        let start = ProcessInfo.processInfo.systemUptime
+        defer {
+            let ms = Int((ProcessInfo.processInfo.systemUptime - start) * 1000)
+            let kind = String(describing: T.self)
+            Logger(subsystem: "Coucal", category: "Network").info("\(kind, privacy: .public) took \(ms, privacy: .public) ms")
+        }
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else { throw APIError.badResponse }
         if http.statusCode == 401 { throw APIError.notSignedIn }
